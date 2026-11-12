@@ -8,6 +8,7 @@ der Version.
 
 | Version | Datum | Das Wichtigste |
 |---|---|---|
+| [1.7.2](#172--2026-11-12) | 2026-11-12 | Monatsbericht wird nach Monatsende abgeschlossen – der letzte Tag fehlte bisher |
 | [1.7.1](#171--2026-11-05) | 2026-11-05 | Dashboard zeigt alle Zeiten in Schweizer Ortszeit statt UTC; Tagesstatistik als UTC-Tage beschriftet |
 | [1.7.0](#170--2026-11-05) | 2026-11-05 | Router-Störungen (Stecker, Kabel, Neustart) zählen nicht mehr als Provider-Ausfall – auch rückwirkend |
 | [1.6.2](#162--2026-10-02) | 2026-10-02 | Offene Ausfälle enden bei der ersten Messung mit Verbindung (1.6.1 schloss sie bei kurzen Neustarts zu spät) |
@@ -21,6 +22,18 @@ der Version.
 | [1.0.0](#100--2026-06-22) | 2026-06-22 | Erste Version |
 
 ## [Unreleased]
+
+## [1.7.2] – 2026-11-12
+
+### Behoben
+- **Dem Monatsbericht fehlte der letzte Tag.** Der tägliche Lauf um 06:00 schrieb nur den
+  Bericht des *laufenden* Monats neu; die letzte Fassung eines Monats entstand also am Morgen
+  des Monatsletzten. Dem September-Bericht fehlten so sechs Provider-Ausfälle vom 30.09.,
+  darunter der längste des Monats (22m 43s). Jetzt wird der Bericht des Vormonats einmal nach
+  Monatsende neu erzeugt (nur wenn es ihn gibt und er vor dem 1. geschrieben wurde). Die
+  Berichte September und Oktober 2026 wurden am 12.11. von Hand neu erzeugt; die alten Fassungen
+  liegen als `*_vor-korrektur.pdf` daneben.
+- Changelog: fehlender Vergleichslink für 1.7.1 ergänzt.
 
 ## [1.7.1] – 2026-11-05
 
@@ -283,7 +296,9 @@ der Version.
 - systemd-Dienst mit `install.sh`
 - Optionale Benachrichtigung per Telegram oder E-Mail
 
-[Unreleased]: https://github.com/kaldox/netwatch/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/kaldox/netwatch/compare/v1.7.2...HEAD
+[1.7.2]: https://github.com/kaldox/netwatch/compare/v1.7.1...v1.7.2
+[1.7.1]: https://github.com/kaldox/netwatch/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/kaldox/netwatch/compare/v1.6.2...v1.7.0
 [1.6.2]: https://github.com/kaldox/netwatch/compare/v1.6.1...v1.6.2
 [1.6.1]: https://github.com/kaldox/netwatch/compare/v1.6.0...v1.6.1

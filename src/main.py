@@ -640,9 +640,33 @@ class NetWatch:
             return
         self._last_report_date = today_str
         try:
+            self._finalize_previous_month_report(now.date())
+        except Exception as exc:
+            logger.error("Final report of the previous month failed: %s", exc, exc_info=True)
+        try:
             self._generate_monthly_report(now.year, now.month)
         except Exception as exc:
             logger.error("Auto report generation failed: %s", exc, exc_info=True)
+
+    def _finalize_previous_month_report(self, today: date) -> bool:
+        """The daily run only ever rewrote the *current* month's report, so the
+        last version of a month was the one from 06:00 on its last day — the
+        rest of that day (and any later correction) never made it into the PDF.
+        Rewrite the previous month's report once after the month has ended:
+        only if it exists (NetWatch was running that month) and was last
+        written before the 1st. Returns True if it was regenerated."""
+        first = today.replace(day=1)
+        prev = first - timedelta(days=1)
+        path = (_PROJECT_ROOT / self.cfg.reports.output_dir
+                / f"netwatch_report_{prev.year}_{prev.month:02d}.pdf")
+        if not path.exists():
+            return False
+        if date.fromtimestamp(path.stat().st_mtime) >= first:
+            return False
+        logger.info("Abschlussbericht für %d-%02d wird nach Monatsende neu erzeugt",
+                    prev.year, prev.month)
+        self._generate_monthly_report(prev.year, prev.month)
+        return True
 
     # ------------------------------------------------------------------
     # Dashboard
