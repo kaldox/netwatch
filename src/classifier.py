@@ -15,7 +15,13 @@ from enum import Enum
 from typing import Optional
 
 from .monitor import MeasurementResult
-from .router_fault import ROUTER_FAULT_DESCRIPTION, ROUTER_FAULT_MAX_S, ROUTER_FAULT_WINDOW_S
+from .router_fault import (
+    ROUTER_FAULT_DESCRIPTION,
+    ROUTER_FAULT_MAX_S,
+    ROUTER_FAULT_WINDOW_S,
+    UPSTREAM_FAULT_DESCRIPTION,
+    UPSTREAM_MIN_FAILURES,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -136,6 +142,9 @@ class Classifier:
     - Gateway up, external IPs down     → ISP_FAILURE (confidence 0.90)
       … but the gateway itself was down shortly before → router fault,
         stored as LOCAL_NETWORK_FAILURE (see router_fault.py)
+      … or the Glasfaser-Router in front of the FritzBox (target type
+        "upstream") did not answer → fault at the Glasfaser-Router, also
+        stored as LOCAL_NETWORK_FAILURE
     - External IPs up, DNS fails        → DNS_FAILURE (confidence 0.90)
     - Partial external reachability     → ROUTING_FAILURE (confidence 0.70)
     - Latency above threshold           → LATENCY_DEGRADATION (confidence 0.80)
@@ -174,6 +183,8 @@ class Classifier:
         self._gateway_fail_streak: int = 0
         # Times of recent cycles with the gateway unreachable (router-fault check)
         self._gateway_failures: list[datetime] = []
+        # Times of recent cycles with an "upstream" target (Glasfaser-Router) unreachable
+        self._upstream_failures: list[datetime] = []
 
     # ------------------------------------------------------------------
 
@@ -258,6 +269,7 @@ class Classifier:
         local_results = [r for r in results if r.target_type in ("gateway",)]
         public_ip_results = [r for r in results if r.target_type == "icmp"]
         dns_results = [r for r in results if r.target_type == "dns"]
+        upstream_results = [r for r in results if r.target_type == "upstream"]
 
         # Update per-target state machines
         for r in results:
@@ -275,8 +287,11 @@ class Classifier:
         else:
             self._gateway_fail_streak += 1
             self._gateway_failures.append(now_dt)
+        if upstream_results and not all(r.reachable for r in upstream_results):
+            self._upstream_failures.append(now_dt)
         cutoff = now_dt.timestamp() - self.router_fault_window_s
         self._gateway_failures = [t for t in self._gateway_failures if t.timestamp() >= cutoff]
+        self._upstream_failures = [t for t in self._upstream_failures if t.timestamp() >= cutoff]
         local_failing = self._gateway_fail_streak >= self.failure_threshold
 
         public_ip_failing_count = sum(
@@ -337,13 +352,22 @@ class Classifier:
                 )
                 extra = {"public_ip_failing": public_ip_failing_count,
                          "public_ip_total": public_ip_total}
+                fault = None
                 if self._gateway_failures:
                     fails = self._gateway_failures
+                    fault = ("router", ROUTER_FAULT_DESCRIPTION,
+                             f"Router {len(fails)}× nicht erreichbar zwischen "
+                             f"{fails[0].isoformat()[11:19]} und {fails[-1].isoformat()[11:19]} UTC")
+                elif len(self._upstream_failures) >= UPSTREAM_MIN_FAILURES:
+                    fails = self._upstream_failures
+                    fault = ("upstream", UPSTREAM_FAULT_DESCRIPTION,
+                             f"Glasfaser-Router {len(fails)}× nicht erreichbar zwischen "
+                             f"{fails[0].isoformat()[11:19]} und {fails[-1].isoformat()[11:19]} UTC")
+                if fault:
+                    device, fault_description, reason = fault
                     extra.update({
-                        "router_fault": (
-                            f"Router {len(fails)}× nicht erreichbar zwischen "
-                            f"{fails[0].isoformat()[11:19]} und {fails[-1].isoformat()[11:19]} UTC"
-                        ),
+                        "router_fault": reason,
+                        "router_fault_device": device,
                         "router_fault_detected": "in Echtzeit",
                         "original_event_type": EventType.ISP_FAILURE.value,
                         "original_description": isp_description,
@@ -351,7 +375,7 @@ class Classifier:
                     ev = self._make_event(
                         EventType.LOCAL_NETWORK_FAILURE,
                         confidence=0.85,
-                        description=ROUTER_FAULT_DESCRIPTION,
+                        description=fault_description,
                         current_ipv4=current_ipv4,
                         current_ipv6=current_ipv6,
                         extra=extra,
@@ -494,7 +518,7 @@ class Classifier:
         return changed_events
 
     def _check_router_fault_duration(self, ev: NetworkEvent) -> None:
-        """A router fault lasts a few minutes at most (restart + DSL training +
+        """A router fault lasts a few minutes at most (restart + line training /
         dial-in). If the internet stayed away longer, it was a real provider
         outage after all (e.g. router restarted during an outage) → revert."""
         if ev.event_type != EventType.LOCAL_NETWORK_FAILURE or "router_fault" not in ev.extra:

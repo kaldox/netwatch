@@ -8,6 +8,7 @@ der Version.
 
 | Version | Datum | Das Wichtigste |
 |---|---|---|
+| [1.8.0](#180--2026-11-15) | 2026-11-15 | Glasfaser: keine DSL-Werte mehr als aktuell, Glasfaser-Router als Messziel, Messgrenze im Heimnetz statt falscher „Drosselung“ |
 | [1.7.2](#172--2026-11-12) | 2026-11-12 | Monatsbericht wird nach Monatsende abgeschlossen – der letzte Tag fehlte bisher |
 | [1.7.1](#171--2026-11-05) | 2026-11-05 | Dashboard zeigt alle Zeiten in Schweizer Ortszeit statt UTC; Tagesstatistik als UTC-Tage beschriftet |
 | [1.7.0](#170--2026-11-05) | 2026-11-05 | Router-Störungen (Stecker, Kabel, Neustart) zählen nicht mehr als Provider-Ausfall – auch rückwirkend |
@@ -22,6 +23,56 @@ der Version.
 | [1.0.0](#100--2026-06-22) | 2026-06-22 | Erste Version |
 
 ## [Unreleased]
+
+## [1.8.0] – 2026-11-15
+
+Seit dem 06.11.2026 um 20:49 Uhr läuft der Anschluss über Glasfaser. Die FritzBox hängt jetzt
+hinter einem Glasfaser-Router und meldet über TR-064 als „Sync“ nur noch ihren WAN-Port
+(1000/1000 Mbit/s), SNR und Dämpfung stehen auf 0, ein DSL-Linkstatus fehlt.
+
+### Behoben
+- **Speedtest-Log meldete Drosselung gegen den WAN-Port.** 84 von „1000 Mbit/s Sync“ = 8 %
+  hätte als Drosselung gegolten. Bei Glasfaser wird der Speedtest jetzt mit dem Vertragswert
+  verglichen, gedeckelt durch die Anbindung des Messgeräts. Ohne Vertragswert gibt es keinen
+  Vergleich. Bei DSL bleibt der Vergleich mit der Sync-Rate wie bisher.
+- **Dashboard und Provider-Nachweis zeigten Glasfaser-Werte als DSL-Werte.** Die Karte
+  „DSL-Leitungsdiagnose“ ist bei Glasfaser ausgeblendet. Statt „Leitung Sync“ zeigt die
+  Speed-Seite eine Glasfaser-Karte: Vertragswert bzw. Messgrenze, WAN-Port mit dem Hinweis
+  „keine Leitungsrate“, Anteil, Verbindung. Speedtests vom 06.11. bis heute tragen in der
+  Datenbank noch „Sync 1000“. Die Datenbank bleibt unverändert, die API gibt diese Werte
+  aber nicht mehr als Sync aus.
+- **Provider-Nachweis bei Glasfaser:** Das Kapitel „DSL-Leitung“ heisst jetzt „Anschluss
+  (Glasfaser)“. Es enthält Anschlussart, WAN-Port, die Erreichbarkeit des Glasfaser-Routers,
+  die Messgrenze und – falls im Messzeitraum – die Werte des **früheren DSL-Anschlusses**
+  (Ø Sync, phys. Maximum, SNR, Dämpfung). „Leitungsstabilität“ erklärt, dass es bei Glasfaser
+  keine Resyncs gibt. Router-Meldungen nennen „DSL-Synchronisation“ nur, wenn es solche
+  Meldungen im Zeitraum gibt. Die CSV der FritzBox-Werte hat eine neue Spalte `line_type`
+  (`dsl`/`fiber`).
+
+### Neu
+- **Anschlussart pro Messzeile** (`src/access.py`): DSL, sobald die FritzBox einen
+  DSL-Linkstatus oder echte Leitungswerte meldet. Das gilt auch während eines DSL-Ausfalls.
+  Sonst gilt Glasfaser. Die DSL-Historie bis zum 06.11. bleibt dadurch korrekt auswertbar.
+  Konfiguration: `fritzbox.access_type` (`auto`/`dsl`/`fiber`) und `fritzbox.access_since`
+  (Beginn des aktuellen Anschlusses). Der Vertragsvergleich im Nachweis nimmt nur Messungen
+  ab diesem Zeitpunkt. Ältere stehen als „früherer Anschluss“ daneben.
+- **Glasfaser-Router als Messziel** (`targets.local`, Typ `upstream`, z. B. 192.168.1.1).
+  War er während eines Internet-Ausfalls mindestens zweimal nicht erreichbar und dauert der
+  Ausfall höchstens 5 Minuten, ist es eine **Störung am Glasfaser-Router** (Typ „Lokal“). Das
+  ist dieselbe Regel wie seit 1.7.0 für die FritzBox. Länger bleibt es ein Provider-Ausfall.
+  Bei einem echten Provider-Ausfall antwortet der Glasfaser-Router weiter. Die Erkennung läuft
+  in Echtzeit und rückwirkend, sobald Messungen des Ziels vorliegen.
+- **Messgrenze im Heimnetz** (`speedtest.local_link_mbps`). Hängt das Messgerät hinter einer
+  100-Mbit-Strecke (z. B. Dose mit nur 2 statt 4 Adernpaaren), zeigt der Speedtest höchstens
+  ~94 Mbit/s. Vertragswerte darüber gelten im Nachweis als „nicht messbar“ statt als
+  Abweichung. Ohne Wert erkennt NetWatch so einen Deckel aus den Messwerten und gibt ihn als
+  Hinweis aus.
+- `fritzbox.contract_note`: Freitext zu den Vertragswerten (z. B. „vorläufig“), erscheint im
+  Dashboard und im Nachweis.
+- `/api/fritzbox/latest` liefert zusätzlich `line_type`, `access_label`, `access_since`,
+  `local_link_mbps`, `speed_reference_mbps`, `speed_reference_capped` und `contract_note`.
+  Die Rohwerte bleiben unverändert (Grafana und Statusboard lesen sie weiter).
+- Tests: `tests/test_fiber.py` (17 Tests mit den echten Werten vom 06.11.2026).
 
 ## [1.7.2] – 2026-11-12
 
@@ -296,7 +347,8 @@ der Version.
 - systemd-Dienst mit `install.sh`
 - Optionale Benachrichtigung per Telegram oder E-Mail
 
-[Unreleased]: https://github.com/kaldox/netwatch/compare/v1.7.2...HEAD
+[Unreleased]: https://github.com/kaldox/netwatch/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/kaldox/netwatch/compare/v1.7.2...v1.8.0
 [1.7.2]: https://github.com/kaldox/netwatch/compare/v1.7.1...v1.7.2
 [1.7.1]: https://github.com/kaldox/netwatch/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/kaldox/netwatch/compare/v1.6.2...v1.7.0

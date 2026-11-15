@@ -458,23 +458,23 @@ canvas{max-width:100%}
   </div>
 
   <div id="fritz-proof-card" class="card" style="margin-bottom:16px;display:none">
-    <div class="card-label" style="margin-bottom:14px">FritzBox-Leitungsvergleich — Beweissicherung</div>
+    <div class="card-label" style="margin-bottom:14px" id="fritz-card-title">FritzBox-Leitungsvergleich — Beweissicherung</div>
     <div class="isp-metrics" style="margin-bottom:0">
       <div class="isp-metric">
         <div class="num" style="color:var(--green)" id="fritz-sync-down">–</div>
-        <div class="lbl">Leitung Sync ↓ Mbit/s</div>
+        <div class="lbl" id="fritz-lbl-1">Leitung Sync ↓ Mbit/s</div>
       </div>
       <div class="isp-metric">
         <div class="num" style="color:var(--green)" id="fritz-sync-up">–</div>
-        <div class="lbl">Leitung Sync ↑ Mbit/s</div>
+        <div class="lbl" id="fritz-lbl-2">Leitung Sync ↑ Mbit/s</div>
       </div>
       <div class="isp-metric">
         <div class="num" id="fritz-ratio">–</div>
-        <div class="lbl">Ø genutzte Leitung</div>
+        <div class="lbl" id="fritz-lbl-3">Ø genutzte Leitung</div>
       </div>
       <div class="isp-metric">
         <div class="num" style="color:var(--cyan);font-size:18px" id="fritz-link">–</div>
-        <div class="lbl">Leitungsstatus</div>
+        <div class="lbl" id="fritz-lbl-4">Leitungsstatus</div>
       </div>
     </div>
     <div id="fritz-verdict" style="margin-top:14px;padding:12px 14px;border-radius:8px;font-size:13px;line-height:1.5"></div>
@@ -504,7 +504,7 @@ canvas{max-width:100%}
   </div>
 
   <div class="card" style="margin-bottom:16px">
-    <div class="card-label" style="margin-bottom:14px">Download- / Upload-Verlauf (mit Leitungs-Sync)</div>
+    <div class="card-label" style="margin-bottom:14px" id="speed-chart-title">Download- / Upload-Verlauf (mit Leitungs-Sync)</div>
     <div class="spark-wrap" style="height:240px"><canvas id="chart-speed"></canvas></div>
   </div>
 
@@ -936,15 +936,68 @@ async function loadSpeedChart() {
   // ── FritzBox line comparison (the evidence) ──
   // Use the sync rate carried alongside each speedtest where available,
   // falling back to the latest standalone FritzBox reading.
+  // Glasfaser: the FritzBox sits behind a Glasfaser-Router and only reports its WAN
+  // port (1000) plus SNR/attenuation 0 — no line values, no sync ceiling.
+  const fiber = fritzLatest?.line_type === 'fiber';
   const syncDownSamples = sorted.map(r=>r.fritz_down_sync_mbps).filter(v=>v!=null);
-  const syncDown = syncDownSamples.length
+  const syncDown = fiber ? null : (syncDownSamples.length
     ? syncDownSamples[syncDownSamples.length-1]
-    : (fritzLatest?.downstream_sync_mbps ?? null);
-  const syncUp = fritzLatest?.upstream_sync_mbps
-    ?? (sorted.map(r=>r.fritz_up_sync_mbps).filter(v=>v!=null).slice(-1)[0] ?? null);
+    : (fritzLatest?.downstream_sync_mbps ?? null));
+  const syncUp = fiber ? null : (fritzLatest?.upstream_sync_mbps
+    ?? (sorted.map(r=>r.fritz_up_sync_mbps).filter(v=>v!=null).slice(-1)[0] ?? null));
+  const speedRef = fiber ? (fritzLatest?.speed_reference_mbps ?? null) : null;
+  const refCapped = !!fritzLatest?.speed_reference_capped;
+  const localLink = fritzLatest?.local_link_mbps || 0;
 
   const proofCard = document.getElementById('fritz-proof-card');
-  if (syncDown && avgDown != null) {
+  const setLbl = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+  if (fiber) {
+    proofCard.style.display = 'block';
+    setLbl('fritz-card-title', `${fritzLatest?.access_label || 'Glasfaser'}-Anschluss — Einordnung der Messwerte`);
+    setLbl('fritz-lbl-1', refCapped ? 'Messgrenze Heimnetz ↓ Mbit/s' : 'Vertrag ↓ Mbit/s');
+    setLbl('fritz-lbl-2', 'FritzBox WAN-Port Mbit/s');
+    setLbl('fritz-lbl-3', refCapped ? 'Ø von der Messgrenze' : 'Ø vom Vertrag');
+    setLbl('fritz-lbl-4', 'WAN-Port / Verbindung');
+    document.getElementById('fritz-sync-down').textContent = speedRef ? speedRef.toFixed(0) : '–';
+    document.getElementById('fritz-sync-up').textContent = fritzLatest?.downstream_sync_mbps?.toFixed(0) ?? '–';
+    const ratioEl = document.getElementById('fritz-ratio');
+    // Only measurements of the current line count (not the DSL time before the switch)
+    const sinceD = parseTs(fritzLatest?.access_since);
+    const curDowns = sorted.filter(r => !sinceD || (parseTs(r.timestamp) || 0) >= sinceD)
+      .map(r => r.download_mbps).filter(v => v != null);
+    const avgCur = avg(curDowns);
+    const pct = (speedRef && avgCur != null) ? avgCur / speedRef * 100 : null;
+    ratioEl.textContent = pct != null ? pct.toFixed(0) + '%' : '–';
+    ratioEl.style.color = pct == null ? 'var(--text)' : pct >= 80 ? 'var(--green)' : pct >= 50 ? 'var(--orange)' : 'var(--red)';
+    const link = fritzLatest?.physical_link_status || '–';
+    const conn = fritzLatest?.connection_status || '–';
+    document.getElementById('fritz-link').textContent = `${link} / ${conn}`;
+    const verdict = document.getElementById('fritz-verdict');
+    const since = fritzLatest?.access_since ? ` seit ${fmtTs(fritzLatest.access_since)}` : '';
+    let txt = `<strong>${fritzLatest?.access_label || 'Glasfaser'}${since}.</strong> Die FritzBox hängt hinter dem Glasfaser-Router ` +
+      `und meldet nur noch die Geschwindigkeit ihres WAN-Ports (${fritzLatest?.downstream_sync_mbps?.toFixed(0) ?? '–'} Mbit/s) — ` +
+      `das ist keine Leitungsrate, SNR und Dämpfung gibt es bei Glasfaser nicht. `;
+    if (refCapped) {
+      txt += `Das Messgerät hängt an einer Strecke mit nur ${localLink.toFixed(0)} Mbit/s (Heimnetz), der Speedtest kann ` +
+        `höchstens rund ${speedRef.toFixed(0)} Mbit/s zeigen. Ø ${avgCur?.toFixed(1) ?? "–"} Mbit/s heisst also: ` +
+        `der Anschluss liefert mindestens so viel — mehr kann der Pi nicht messen.`;
+    } else if (speedRef && pct != null) {
+      txt += `Im Schnitt kommen ${avgCur.toFixed(1)} von ${speedRef.toFixed(0)} Mbit/s laut Vertrag an (${pct.toFixed(0)}%).`;
+    } else {
+      txt += `Ohne Vertragswert gibt es keinen Bezugswert für eine Drosselung.`;
+    }
+    if (fritzLatest?.contract_note) txt += ` <em>Vertragswerte: ${fritzLatest.contract_note}.</em>`;
+    const warn = pct != null && pct < 50;
+    verdict.style.background = warn ? 'rgba(255,69,96,.1)' : 'rgba(0,212,255,.06)';
+    verdict.style.border = warn ? '1px solid rgba(255,69,96,.3)' : '1px solid rgba(0,212,255,.25)';
+    verdict.style.color = warn ? 'var(--red)' : 'var(--text)';
+    verdict.innerHTML = txt;
+  } else if (syncDown && avgDown != null) {
+    setLbl('fritz-card-title', 'FritzBox-Leitungsvergleich — Beweissicherung');
+    setLbl('fritz-lbl-1', 'Leitung Sync ↓ Mbit/s');
+    setLbl('fritz-lbl-2', 'Leitung Sync ↑ Mbit/s');
+    setLbl('fritz-lbl-3', 'Ø genutzte Leitung');
+    setLbl('fritz-lbl-4', 'Leitungsstatus');
     proofCard.style.display = 'block';
     document.getElementById('fritz-sync-down').textContent = syncDown.toFixed(1);
     document.getElementById('fritz-sync-up').textContent = syncUp?.toFixed(1) ?? '–';
@@ -992,7 +1045,7 @@ async function loadSpeedChart() {
   const dslCard = document.getElementById('dsl-card');
   const dslMax = fritzLatest?.dsl_down_max_mbps ?? null;
   const contract = fritzLatest?.contract_download_mbps ?? 0;
-  if (dslMax || (contract > 0 && syncDown)) {
+  if (!fiber && (dslMax || (contract > 0 && syncDown))) {
     dslCard.style.display = 'block';
     document.getElementById('dsl-contract').textContent = contract > 0 ? contract.toFixed(0) : '–';
     document.getElementById('dsl-max').textContent = dslMax?.toFixed(1) ?? '–';
@@ -1078,12 +1131,23 @@ async function loadSpeedChart() {
         borderColor:'#A855F7', backgroundColor:'transparent', borderWidth:1.5,
         pointRadius:0, tension:0.3, fill:false },
     ];
-    // Sync rate as a dashed reference line — the line capacity ceiling
+    // Sync rate as a dashed reference line — the line capacity ceiling.
+    // Glasfaser: no sync; the reference is the contract or the home-network limit.
+    setLbl('speed-chart-title', fiber
+      ? `Download- / Upload-Verlauf (mit ${refCapped ? 'Messgrenze Heimnetz' : 'Vertragswert'})`
+      : 'Download- / Upload-Verlauf (mit Leitungs-Sync)');
     if (syncDown) {
       datasets.push({
         label: `Leitung Sync ↓ (${syncDown.toFixed(0)} Mbit/s)`,
         data: sorted.map(()=>syncDown),
         borderColor:'#00FF88', borderWidth:1.5, borderDash:[6,4],
+        pointRadius:0, fill:false,
+      });
+    } else if (speedRef) {
+      datasets.push({
+        label: `${refCapped ? 'Messgrenze Heimnetz' : 'Vertrag'} ↓ (${speedRef.toFixed(0)} Mbit/s)`,
+        data: sorted.map(()=>speedRef),
+        borderColor: refCapped ? '#FF9F43' : '#00FF88', borderWidth:1.5, borderDash:[6,4],
         pointRadius:0, fill:false,
       });
     }
@@ -1162,7 +1226,7 @@ async function loadSpeedChart() {
     </tr>`;
   }).join('');
   document.getElementById('speed-table').innerHTML =
-    `<table><thead><tr><th>Zeit</th><th>Down Mbit/s</th><th>Up Mbit/s</th><th>Leitung Sync ↓</th><th>% Leitung</th><th>Latenz ms</th><th>Status</th></tr></thead><tbody>${trs}</tbody></table>`;
+    `<table><thead><tr><th>Zeit</th><th>Down Mbit/s</th><th>Up Mbit/s</th><th>DSL-Sync ↓</th><th>% Sync</th><th>Latenz ms</th><th>Status</th></tr></thead><tbody>${trs}</tbody></table>`;
 }
 
 async function loadPacketLossChart() {

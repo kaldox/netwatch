@@ -15,6 +15,7 @@ from typing import Any
 
 from flask import Flask, jsonify, render_template, request, send_from_directory
 
+from . import access
 from .config import AppConfig
 from .database import Database
 from .statistics import (
@@ -244,6 +245,11 @@ def create_app(db: Database, cfg: AppConfig) -> Flask:
         since = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
         now = datetime.now(timezone.utc).isoformat()
         rows = db.get_speedtests(start=since, end=now, limit=limit)
+        # Behind a Glasfaser-Router the FritzBox "sync" is its WAN port (1000) –
+        # not a line capacity, so it is not handed out as one.
+        for r in rows:
+            if not access.speedtest_has_line_sync(r, cfg.fritzbox):
+                r["fritz_down_sync_mbps"] = r["fritz_up_sync_mbps"] = None
         return jsonify(rows)
 
     @app.route("/api/speedtests/latest")
@@ -266,6 +272,20 @@ def create_app(db: Database, cfg: AppConfig) -> Flask:
         # Attach contract reference so the dashboard can show sync-vs-contract
         row["contract_download_mbps"] = cfg.fritzbox.contract_download_mbps
         row["contract_upload_mbps"] = cfg.fritzbox.contract_upload_mbps
+        row["contract_note"] = cfg.fritzbox.contract_note
+        # Anschlussart: "dsl" | "fiber" | "unknown". On fiber the sync fields are the
+        # FritzBox WAN port and SNR/attenuation are 0 – the dashboard must not show
+        # them as line values.
+        kind = access.current_kind(cfg.fritzbox, row)
+        row["line_type"] = kind
+        row["access_label"] = access.label(kind)
+        since = access.access_since(cfg.fritzbox)
+        row["access_since"] = since.isoformat() if since else None
+        row["local_link_mbps"] = cfg.speedtest.local_link_mbps
+        ref, capped = access.speed_reference(cfg.fritzbox.contract_download_mbps,
+                                             cfg.speedtest.local_link_mbps)
+        row["speed_reference_mbps"] = round(ref, 1) if ref else None
+        row["speed_reference_capped"] = capped
         return jsonify(row)
 
     @app.route("/api/fritzbox/log")

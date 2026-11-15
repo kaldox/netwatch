@@ -28,6 +28,13 @@ targets:
       host: "cloudflare.com"
       type: "dns"
       nameserver: "127.0.0.1"
+    # Glasfaser/Kabel: Hängt die FritzBox hinter einem Router des Anbieters (Glasfaser-Router,
+    # Kabelmodem), dessen LAN-IP hier als "upstream" eintragen. Fällt er selbst aus (Neustart,
+    # Strom, Kabel) und dauert der Ausfall höchstens 5 Minuten, zählt das als lokale Störung
+    # statt als Provider-Ausfall. Bei einem echten Provider-Ausfall antwortet er weiter.
+    # - name: "Glasfaser-Router"
+    #   host: "192.168.1.1"
+    #   type: "upstream"
   public_ip:
     - name: "Cloudflare DNS"
       host: "1.1.1.1"
@@ -87,6 +94,12 @@ speedtest:
   # few seconds). Every 30 min ≈ 0.5 GB/day; 900 (15 min) gives more samples at ≈ 1 GB/day.
   interval_seconds: 1800
   timeout_seconds: 30
+  # Wie schnell ist das Messgerät selbst angebunden (Mbit/s)? Liegt zwischen ihm und dem Router
+  # eine 100-Mbit-Strecke (z. B. Netzwerkdose mit nur 2 statt 4 Adernpaaren), zeigt der Speedtest
+  # höchstens ~94 Mbit/s. Mit diesem Wert wertet der Provider-Nachweis Vertragswerte darüber als
+  # „nicht messbar“ statt als Abweichung. 0 = unbekannt (eine Grenze wird dann aus den
+  # Messwerten vermutet und nur als Hinweis ausgegeben).
+  local_link_mbps: 0
 
 fritzbox:
   enabled: true
@@ -95,6 +108,14 @@ fritzbox:
   # routers that speak TR-064) | "none" (speedtest-only, no router readout).
   vendor: "fritzbox"
   host: "192.168.178.1"
+  # Anschlussart: "auto" (aus den FritzBox-Werten erkennen) | "dsl" | "fiber" (Glasfaser bzw.
+  # FritzBox hinter einem Router/Modem des Anbieters). Hinter einem Glasfaser-Router meldet die
+  # FritzBox als „Sync“ nur ihren WAN-Port (1000) und SNR/Dämpfung 0 – NetWatch gibt diese
+  # Werte dann nicht als Leitungswerte aus. Gespeicherte DSL-Werte bleiben auswertbar.
+  access_type: "auto"
+  # Beginn des aktuellen Anschlusses (ISO mit Zeitzone). Der Vertragsvergleich im
+  # Provider-Nachweis nimmt nur Messungen ab hier; ältere gehören zum früheren Anschluss.
+  access_since: ""
   timeout_seconds: 8
   # Flag suspected throttling when measured download drops below this
   # fraction of the FritzBox-negotiated sync rate (0.5 = below 50% of line).
@@ -113,6 +134,8 @@ fritzbox:
   contract_min_download_mbps: 0        # Minimum Download
   contract_normal_upload_mbps: 0       # "normalerweise zur Verfuegung stehend" Upload
   contract_min_upload_mbps: 0          # Minimum Upload
+  # Freitext zu den Vertragswerten (Dashboard + Provider-Nachweis), z. B. "vorläufig geschätzt".
+  contract_note: ""
 
 database:
   path: "database/netwatch.db"

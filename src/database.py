@@ -806,6 +806,19 @@ class Database:
             ).fetchall()
         return [r[0] for r in rows]
 
+    def upstream_failures_between(self, start: str, end: str) -> list[str]:
+        """Measurement times in [start, end] at which an "upstream" target (Glasfaser-Router
+        vor der FritzBox) was unreachable."""
+        with self._lock, self._conn() as conn:
+            rows = conn.execute(
+                "SELECT DISTINCT timestamp FROM measurements "
+                "WHERE timestamp >= ? AND timestamp <= ? AND target_type = 'upstream' "
+                "AND reachable = 0 "
+                "ORDER BY timestamp",
+                (start, end),
+            ).fetchall()
+        return [r[0] for r in rows]
+
     def local_event_ends_between(self, start: str, end: str) -> list[str]:
         """End times in [start, end] of LOCAL_NETWORK_FAILURE events."""
         with self._lock, self._conn() as conn:

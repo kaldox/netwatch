@@ -89,6 +89,11 @@ class SpeedTestConfig:
     enabled: bool = True
     interval_seconds: int = 900  # 15 minutes
     timeout_seconds: int = 30
+    # Wie schnell ist das Messgerät selbst angebunden (Mbit/s)? Liegt auf dem Weg zum
+    # Router eine 100-Mbit-Strecke (z. B. Dose mit nur 2 Adernpaaren), kann der Speedtest
+    # höchstens ~94 Mbit/s zeigen – mehr ist dann keine Aussage über den Anschluss.
+    # 0 = unbekannt / kein Deckel.
+    local_link_mbps: float = 0.0
 
 
 @dataclass
@@ -118,6 +123,16 @@ class FritzBoxConfig:
     contract_min_download_mbps: float = 0.0      # vertragl. Minimum
     contract_normal_upload_mbps: float = 0.0
     contract_min_upload_mbps: float = 0.0
+    # Freitext zu den Vertragswerten, erscheint im Dashboard und im Provider-Nachweis
+    # (z. B. "vorläufig, Vertrag nicht zur Hand").
+    contract_note: str = ""
+    # Anschlussart: "auto" (aus den FritzBox-Werten erkennen) | "dsl" | "fiber"
+    # (Glasfaser bzw. FritzBox hinter einem externen Router/Modem).
+    access_type: str = "auto"
+    # Beginn des aktuellen Anschlusses (ISO, z. B. "2026-11-06T20:49:00+01:00").
+    # Der Vertragsvergleich im Provider-Nachweis nutzt nur Messungen ab hier;
+    # ältere gehören zum früheren Anschluss. Leer = ganzer Messzeitraum.
+    access_since: str = ""
 
 
 @dataclass
@@ -320,6 +335,7 @@ def load_config(config_path: str | Path | None = None) -> AppConfig:
         enabled=sp.get("enabled", True),
         interval_seconds=sp.get("interval_seconds", 900),
         timeout_seconds=sp.get("timeout_seconds", 30),
+        local_link_mbps=float(sp.get("local_link_mbps", 0) or 0),
     )
 
     # --- fritzbox ---
@@ -338,6 +354,9 @@ def load_config(config_path: str | Path | None = None) -> AppConfig:
         contract_min_download_mbps=fb.get("contract_min_download_mbps", 0.0),
         contract_normal_upload_mbps=fb.get("contract_normal_upload_mbps", 0.0),
         contract_min_upload_mbps=fb.get("contract_min_upload_mbps", 0.0),
+        contract_note=str(fb.get("contract_note", "") or ""),
+        access_type=str(fb.get("access_type", "auto") or "auto").lower(),
+        access_since=str(fb.get("access_since", "") or ""),
     )
 
     # --- database ---

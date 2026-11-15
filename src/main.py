@@ -22,6 +22,7 @@ from typing import Optional
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_PROJECT_ROOT))
 
+from src import access
 from src.classifier import Classifier, EventType
 from src.config import AppConfig, TargetConfig, load_config
 from src.database import Database, DailyStatRow, EventRow, MeasurementRow, PublicIpRow, SpeedTestRow, TracerouteRow
@@ -717,6 +718,9 @@ class NetWatch:
                     )
                 except Exception as exc:
                     logger.debug("FritzBox read failed: %s", exc)
+            line_kind = access.classify_status(fb)
+            if line_kind != access.UNKNOWN and self.cfg.fritzbox.access_type in (access.DSL, access.FIBER):
+                line_kind = self.cfg.fritzbox.access_type
 
             self.db.insert_speedtest(
                 SpeedTestRow(
@@ -728,8 +732,10 @@ class NetWatch:
                     server=result.server,
                     success=1 if result.success else 0,
                     error_message=result.error,
-                    fritz_down_sync_mbps=fb.downstream_sync_mbps if fb and fb.reachable else None,
-                    fritz_up_sync_mbps=fb.upstream_sync_mbps if fb and fb.reachable else None,
+                    # Only a DSL sync is a line capacity. Behind a Glasfaser-Router the
+                    # FritzBox reports its WAN port (1000) – no reference for the speedtest.
+                    fritz_down_sync_mbps=fb.downstream_sync_mbps if line_kind == access.DSL else None,
+                    fritz_up_sync_mbps=fb.upstream_sync_mbps if line_kind == access.DSL else None,
                     fritz_wan_uptime_seconds=fb.wan_uptime_seconds if fb and fb.reachable else None,
                     fritz_connection_status=fb.connection_status if fb and fb.reachable else None,
                     fritz_physical_link_status=fb.physical_link_status if fb and fb.reachable else None,
@@ -757,24 +763,19 @@ class NetWatch:
                 )
 
             if result.success:
-                # Throttling assessment: compare measured throughput against
-                # the FritzBox-negotiated sync rate. This is the core piece
-                # of evidence — low throughput on a healthy, high-sync line
-                # points upstream of the FritzBox (i.e. the ISP).
+                # Throttling assessment. DSL: measured throughput vs. the
+                # FritzBox-negotiated sync rate (low throughput on a healthy,
+                # high-sync line points upstream of the FritzBox, i.e. the ISP).
+                # Glasfaser: vs. the contract, capped by the measuring device's
+                # own link (see access.speed_assessment).
                 throttle_note = ""
-                if (fb and fb.reachable and fb.downstream_sync_mbps
-                        and result.download_mbps is not None):
-                    ratio = result.download_mbps / fb.downstream_sync_mbps
-                    pct = ratio * 100
-                    if ratio < self.cfg.fritzbox.throttle_ratio_threshold:
-                        throttle_note = (
-                            f" — WARNUNG: nur {pct:.0f}% der Leitung "
-                            f"(Sync {fb.downstream_sync_mbps:.1f} Mbit/s, "
-                            f"Leitung {fb.physical_link_status}, "
-                            f"WAN seit {fb.wan_uptime_seconds}s) → Drosselung im Providernetz wahrscheinlich"
-                        )
-                    else:
-                        throttle_note = f" ({pct:.0f}% der Leitung, Sync {fb.downstream_sync_mbps:.1f} Mbit/s)"
+                if fb and fb.reachable:
+                    _ratio, throttle_note = access.speed_assessment(
+                        line_kind, result.download_mbps, fb.downstream_sync_mbps,
+                        self.cfg.fritzbox.contract_download_mbps,
+                        self.cfg.speedtest.local_link_mbps,
+                        self.cfg.fritzbox.throttle_ratio_threshold,
+                    )
 
                 logger.info(
                     "Speedtest: down=%.1f Mbit/s up=%.1f Mbit/s latency=%.0fms%s",
