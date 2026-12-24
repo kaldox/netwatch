@@ -76,7 +76,8 @@ der Version.
   läuft nur im Programmordner. Neu beschrieben ist der Start mit Docker.
 - Fünf Python-Pakete, die NetWatch nie benutzt hat, werden nicht mehr installiert: `aiohttp`,
   `aiosqlite`, `pydantic`, `schedule` und `pytest-asyncio`.
-- Die CI testet auch mit Python 3.13, der Version im Docker-Image.
+- Die CI testet auch mit Python 3.13, der Version im Docker-Image, und mit 3.14. Der Workflow hat
+  nur noch Leserechte.
 
 ## [1.8.1] – 2026-12-24
 
