@@ -36,7 +36,10 @@ der Version.
   einstellbar (`speedtest.interval_seconds`).
 - **Installation mit `install.sh`.** Die Skripte waren im Repo nicht als ausführbar markiert,
   `sudo ./install.sh` schlug nach dem Klonen fehl. `rsync` fehlte in der Paketliste, und der
-  am Ende angezeigte Befehl für den PDF-Bericht brach mit einem Fehler ab.
+  am Ende angezeigte Befehl für den PDF-Bericht brach mit einem Fehler ab. Fehlt die
+  `config.yaml`, sagt es das Skript jetzt, bevor es Pakete installiert. Wer die Skripte im Klon
+  mit `chmod +x` ausführbar gemacht hat, braucht vor dem nächsten `git pull` einmal
+  `git checkout -- install.sh update.sh`.
 - **Datenverlust bei erneuter Installation.** Ein zweiter Lauf von `install.sh` löschte Datenbank,
   Nachweise, Logs und Berichte unter `/opt/netwatch`. `install.sh` und `update.sh` ersetzten die
   eigene `config.yaml` durch die aus dem Klon. Fehlte sie dort, löschten sie die eigene, und

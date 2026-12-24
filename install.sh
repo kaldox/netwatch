@@ -76,6 +76,13 @@ check_python() {
     log_ok "Python ${version} found at $(which "$python_cmd")"
 }
 
+check_config() {
+    if [[ ! -f "${SCRIPT_DIR}/config/config.yaml" && ! -f "${INSTALL_DIR}/config/config.yaml" ]]; then
+        die "No config yet. Create it with: cp config/config.example.yaml config/config.yaml"
+    fi
+    log_ok "Config found"
+}
+
 check_network_tools() {
     local missing=()
     for tool in ping traceroute; do
@@ -310,7 +317,7 @@ start_service() {
 
 print_summary() {
     local dashboard_port
-    dashboard_port=$(grep -oP 'port:\s*\K[0-9]+' "${INSTALL_DIR}/config/config.yaml" 2>/dev/null || echo "8080")
+    dashboard_port=$(grep -m1 -oP '^  port:\s*\K[0-9]+' "${INSTALL_DIR}/config/config.yaml" 2>/dev/null || echo "8080")
     local hostname
     hostname=$(hostname -I | awk '{print $1}')
 
@@ -350,6 +357,7 @@ main() {
     check_root
     check_os
     check_python
+    check_config
     check_network_tools
     install_system_packages
     create_user
