@@ -37,7 +37,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
@@ -109,11 +109,26 @@ def router_fault_description(reason: Optional[str]) -> str:
             else ROUTER_FAULT_DESCRIPTION)
 
 
+def reject_router_fault(extra: dict[str, Any], duration_seconds: float,
+                        max_s: float = ROUTER_FAULT_MAX_S) -> bool:
+    """A router fault lasts a few minutes at most (restart + line training /
+    dial-in). If the internet stayed away longer, it was a real provider
+    outage after all (e.g. router restarted during an outage). Returns True
+    then and notes the reason in `extra`."""
+    if "router_fault" not in extra or duration_seconds <= max_s:
+        return False
+    extra["router_fault_rejected"] = (
+        f"Ausfall dauerte {duration_seconds:.0f} s (> {max_s:.0f} s) – "
+        f"zu lang für eine Router-Störung, bleibt Provider-Ausfall"
+    )
+    return True
+
+
 def reclassify_history(db, window_s: float = ROUTER_FAULT_WINDOW_S,
-                       max_s: float = ROUTER_FAULT_MAX_S) -> set[date]:
+                       max_s: float = ROUTER_FAULT_MAX_S) -> list[tuple[str, str]]:
     """Re-check all closed ISP_FAILURE events and turn router faults into
-    LOCAL_NETWORK_FAILURE. Returns the (UTC) days whose statistics changed."""
-    days: set[date] = set()
+    LOCAL_NETWORK_FAILURE. Returns (event_id, started_at) of the changed events."""
+    changed: list[tuple[str, str]] = []
     for ev in db.get_events(event_type="ISP_FAILURE", limit=100000):
         if not ev.get("ended_at"):
             continue
@@ -134,10 +149,10 @@ def reclassify_history(db, window_s: float = ROUTER_FAULT_WINDOW_S,
                                 router_fault_description(reason), _extra(ev, reason, "nachträglich"))
             logger.warning("ISP_FAILURE %s (%s, %.0fs) nachträglich als Router-Störung eingestuft: %s",
                            ev["event_id"][:8], ev["started_at"], ev.get("duration_seconds") or 0, reason)
-            days.add(start.astimezone(timezone.utc).date())
+            changed.append((ev["event_id"], ev["started_at"]))
         except Exception as exc:
             logger.error("Router-Prüfung für %s fehlgeschlagen: %s", ev.get("event_id"), exc)
-    return days
+    return changed
 
 
 def _extra(ev: dict[str, Any], reason: str, how: str) -> str:

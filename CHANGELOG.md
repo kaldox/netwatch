@@ -52,8 +52,13 @@ der Version.
   `update.sh` brach ab, während der Dienst gestoppt war.
 - **Provider-Nachweis ohne eigenen DNS-Server.** Der Bericht verwies auf Zahlen zum lokalen
   Resolver, auch wenn gar keiner gemessen wird.
+- **Neustart während eines Ausfalls.** War kurz vor dem Ausfall der Router weg, blieb auch ein
+  langer Provider-Ausfall als Router-Störung gespeichert. Von einem Ausfall über zwölf Stunden
+  blieben nur die ersten zwölf übrig.
 - **Nachweisdatei pro Ereignis.** Begann während eines Ausfalls ein zweites Ereignis oder startete
-  NetWatch mittendrin neu, fehlte für den Ausfall die JSON-Datei unter `data/evidence/`.
+  NetWatch mittendrin neu, fehlte für den Ausfall die JSON-Datei unter `data/evidence/`. Stellt
+  sich ein Ausfall später als Router-Störung heraus, kommt jetzt eine zweite Datei mit der
+  berichtigten Einstufung dazu.
 - **Antwort des IP-Dienstes.** Das Dashboard setzte sie ungeprüft in die Seite ein, ein
   manipulierter Dienst hätte dort Skripte ausführen können. Gespeichert wird jetzt nur noch eine
   gültige IP-Adresse.

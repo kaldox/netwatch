@@ -32,7 +32,7 @@ from src.monitor import NetworkMonitor, get_public_ip
 from src.notifier import Notifier
 from src.reports import generate_monthly_report
 from src.resources import sample_resources
-from src.router_fault import reclassify_history
+from src.router_fault import reclassify_history, reject_router_fault
 from src.speedtest import run_speedtest
 from src.statistics import RECOVERY_TARGET_TYPE, compute_daily_stats, compute_monthly_stats, stale_event_end
 from src.storage import export_events_csv, setup_logging, write_evidence_file
@@ -435,45 +435,52 @@ class NetWatch:
 
     def _settle_open_events(self) -> None:
         """Before the first measurement: close the events a previous run left open and correct
-        router faults. The evidence files come last, so that they carry the final event type."""
-        closed: list[tuple[str, str]] = []
+        router faults."""
+        changed: list[tuple[str, str]] = []
+        days: set[date] = set()
         try:
-            closed = self._close_stale_events(datetime.now(timezone.utc))
+            changed, days = self._close_stale_events(datetime.now(timezone.utc))
         except Exception as exc:
             logger.error("Closing stale events failed: %s", exc, exc_info=True)
         try:
-            self._reclassify_router_faults()
+            changed += reclassify_history(self.db)
         except Exception as exc:
             logger.error("Router-fault reclassification failed: %s", exc, exc_info=True)
-        for event_id, started_at in closed:
-            self._save_evidence(event_id, started_at)
+        self._store_corrections(changed, days)
 
-    def _close_stale_events(self, boot: datetime) -> list[tuple[str, str]]:
+    def _close_stale_events(self, boot: datetime) -> tuple[list[tuple[str, str]], set[date]]:
         """Events still open at startup were left behind by a restart: the
         classifier keeps open events only in memory, so nothing would ever close
         them and the daily statistics would count them as downtime until
-        midnight. End each at the last measurement before the restart gap and
-        recompute the daily statistics of the affected days.
-        Returns (event_id, started_at) of the closed events."""
+        midnight. End each at the last measurement before the restart gap.
+        Returns (event_id, started_at) of the closed events and the days whose
+        statistics have to be recomputed."""
         days: set[date] = set()
         closed: list[tuple[str, str]] = []
         for ev in self.db.get_open_events():
             try:
                 start = datetime.fromisoformat(ev["started_at"])
-                window_end = min(start + timedelta(hours=12), boot).isoformat()
+                router_fault = "router_fault" in (ev.get("extra_json") or "")
                 # Preferably the first measurement that shows the outage is over
                 # (gateway / external IPs / DNS reachable again) …
                 end_s, how = None, "erste Messung mit Verbindung"
                 ttype = RECOVERY_TARGET_TYPE.get(ev["event_type"])
-                if "router_fault" in (ev.get("extra_json") or ""):
+                if router_fault:
                     ttype = "icmp"     # Router-Störung: vorbei, wenn das Internet wieder da ist
                 if ttype:
-                    end_s = self.db.first_recovery(ev["started_at"], window_end, ttype)
+                    end_s = self.db.first_recovery(ev["started_at"], boot.isoformat(), ttype)
                 # … otherwise the last measurement before the restart gap.
                 if end_s is None:
-                    stamps = self.db.get_measurement_timestamps(ev["started_at"], window_end)
+                    stamps = self.db.get_measurement_timestamps(ev["started_at"], boot.isoformat())
                     end_s, how = stale_event_end(ev["started_at"], stamps), "letzte Messung vor der Lücke"
                 duration = (datetime.fromisoformat(end_s) - start).total_seconds()
+                if router_fault:
+                    extra = json.loads(ev["extra_json"])
+                    if reject_router_fault(extra, duration):
+                        self.db.reclassify_event(
+                            ev["event_id"], "ISP_FAILURE",
+                            extra.get("original_description") or ev["description"],
+                            json.dumps(extra, ensure_ascii=False))
                 self.db.close_stale_event(
                     ev["event_id"], end_s, duration,
                     "beim Start %s geschlossen (%s)" % (boot.isoformat(timespec="seconds"), how))
@@ -486,19 +493,27 @@ class NetWatch:
                     d += timedelta(days=1)
             except Exception as exc:
                 logger.error("Could not close stale event %s: %s", ev.get("event_id"), exc)
-        for d in sorted(days):
-            self._compute_and_store_daily_stats(d)
-        return closed
+        return closed, days
 
     def _reclassify_router_faults(self) -> None:
         """Correct old ISP_FAILURE events that were really router faults
-        (router restarted / bumped) and recompute the affected days."""
-        days = reclassify_history(self.db)
+        (router restarted / bumped)."""
+        self._store_corrections(reclassify_history(self.db), set())
+
+    def _store_corrections(self, events: list[tuple[str, str]], days: set[date]) -> None:
+        """Write the evidence files of events that were closed or corrected
+        afterwards, then recompute the statistics of `days` and of the days on
+        which these events started. The files come first: the statistics take
+        longer and may fail."""
+        for event_id, started_at in dict(events).items():
+            self._save_evidence(event_id, started_at)
+        days = days | {datetime.fromisoformat(started_at).astimezone(timezone.utc).date()
+                       for _, started_at in events}
         for d in sorted(days):
-            self._compute_and_store_daily_stats(d)
-        if days:
-            logger.info("Router-Störungen korrigiert, Statistik neu für %s",
-                        ", ".join(d.isoformat() for d in sorted(days)))
+            try:
+                self._compute_and_store_daily_stats(d)
+            except Exception as exc:
+                logger.error("Daily stats for %s failed: %s", d, exc, exc_info=True)
 
     def _compute_daily_stats_if_needed(self) -> None:
         today = date.today()

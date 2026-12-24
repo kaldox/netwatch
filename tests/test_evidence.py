@@ -77,3 +77,45 @@ def test_evidence_file_after_a_restart_during_the_outage(tmp_path, monkeypatch):
 
     nw._settle_open_events()                                             # next start: nothing new
     assert len(list((tmp_path / "data" / "evidence").glob("*/*.json"))) == 2
+
+
+def _saved(tmp_path, event_id):
+    files = sorted((tmp_path / "data" / "evidence" / event_id).glob("*.json"))
+    return json.loads(files[-1].read_text(encoding="utf-8")) if files else None
+
+
+def test_evidence_file_although_the_statistics_fail(tmp_path, monkeypatch):
+    monkeypatch.setattr(main_mod, "_PROJECT_ROOT", tmp_path)
+    nw = main_mod.NetWatch.__new__(main_mod.NetWatch)
+    nw.db = Database(tmp_path / "t.db")
+    tried = []
+
+    def broken(day):
+        tried.append(day)
+        raise RuntimeError("broken")
+    nw._compute_and_store_daily_stats = broken
+    now = datetime.now(timezone.utc)
+    nw.db.upsert_event(_event("open", "ISP_FAILURE", (now - timedelta(days=2)).isoformat()))
+
+    nw._settle_open_events()
+
+    assert _saved(tmp_path, "open")["ended_at"]
+    assert len(tried) >= 3                                   # one broken day does not stop the others
+
+
+def test_new_evidence_file_when_the_type_is_corrected_later(tmp_path, monkeypatch):
+    monkeypatch.setattr(main_mod, "_PROJECT_ROOT", tmp_path)
+    nw = main_mod.NetWatch.__new__(main_mod.NetWatch)
+    nw.db = Database(tmp_path / "t.db")
+    nw._compute_and_store_daily_stats = lambda day: None
+    start = datetime.now(timezone.utc) - timedelta(hours=1)
+    row = _event("fault", "ISP_FAILURE", start.isoformat(), (start + timedelta(minutes=2)).isoformat())
+    row.duration_seconds = 120.0
+    nw.db.upsert_event(row)
+    nw._save_evidence("fault", start.isoformat())
+    assert _saved(tmp_path, "fault")["event_type"] == "ISP_FAILURE"
+
+    _measure(nw.db, start - timedelta(seconds=20), "gateway", 0)
+    nw._reclassify_router_faults()
+
+    assert _saved(tmp_path, "fault")["event_type"] == "LOCAL_NETWORK_FAILURE"

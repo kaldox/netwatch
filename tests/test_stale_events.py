@@ -3,10 +3,13 @@ measurement before the restart gap, and the daily statistics no longer count it 
 
 from __future__ import annotations
 
+import json
 import sys
 import types
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
@@ -67,7 +70,6 @@ def test_local_failure_ends_when_gateway_is_back(tmp_path):
     db.upsert_event(_event("loc", iso(10)))
     nw = main_mod.NetWatch.__new__(main_mod.NetWatch)
     nw.db = db
-    nw._compute_and_store_daily_stats = lambda d: None
     nw._close_stale_events(T0 + timedelta(hours=10))
     ev = db.get_events(limit=5)[0]
     assert ev["ended_at"] == iso(240)
@@ -86,16 +88,47 @@ def test_startup_closes_stale_event_and_fixes_daily_stats(tmp_path):
     db.upsert_event(_event("e1", iso(30), "PACKET_LOSS"))
     nw = main_mod.NetWatch.__new__(main_mod.NetWatch)
     nw.db = db
-    stored = []
-    nw._compute_and_store_daily_stats = lambda d: stored.append(d)
-    nw._close_stale_events(T0 + timedelta(seconds=1250))
+    _, days = nw._close_stale_events(T0 + timedelta(seconds=1250))
 
     assert db.get_open_events() == []
     ev = db.get_events(limit=5)[0]
     assert ev["ended_at"] == iso(237)
     assert abs(ev["duration_seconds"] - 207) < 0.01
     assert "closed_after_restart" in ev["extra_json"]
-    assert stored[0] == date(2026, 10, 1)          # betroffene Tage werden neu berechnet
+    assert min(days) == date(2026, 10, 1)          # betroffene Tage werden neu berechnet
 
     nw._close_stale_events(T0 + timedelta(seconds=1300))   # zweiter Start: nichts mehr offen
     assert db.get_events(limit=5)[0]["ended_at"] == iso(237)
+
+
+def test_outage_of_more_than_twelve_hours_keeps_its_length(tmp_path):
+    db = Database(tmp_path / "t.db")
+    with db._conn() as conn:                     # 20 h ohne Internet, dann der Neustart
+        conn.executemany("INSERT INTO measurements (timestamp, target_name, target_host, target_type, reachable,"
+                         " packet_loss_percent, gateway_reachable) VALUES (?, 'x', 'x', 'icmp', 0, 100, 1)",
+                         [(iso(s),) for s in range(0, 20 * 3600, 25)])
+    db.upsert_event(_event("isp", iso(0), "ISP_FAILURE"))
+    nw = main_mod.NetWatch.__new__(main_mod.NetWatch)
+    nw.db = db
+    nw._close_stale_events(T0 + timedelta(hours=20, minutes=1))
+    assert db.get_events(limit=5)[0]["ended_at"] == iso(20 * 3600 - 25)
+
+
+@pytest.mark.parametrize("seconds, event_type", [(120, "LOCAL_NETWORK_FAILURE"), (600, "ISP_FAILURE")])
+def test_router_fault_is_judged_by_its_length_after_a_restart_too(tmp_path, seconds, event_type):
+    """Router kurz weg, danach kein Internet: länger als 5 Minuten ist es doch der Provider."""
+    db = Database(tmp_path / "t.db")
+    for s in range(0, seconds, 5):
+        _meas(db, s, "icmp", 0)
+    row = _event("fault", iso(0))
+    row.extra_json = json.dumps({"router_fault": "Router 4× nicht erreichbar",
+                                 "original_description": "Gateway erreichbar, externe Ziele nicht"})
+    db.upsert_event(row)
+    nw = main_mod.NetWatch.__new__(main_mod.NetWatch)
+    nw.db = db
+    nw._close_stale_events(T0 + timedelta(seconds=seconds + 60))
+    ev = db.get_events(limit=5)[0]
+    assert ev["event_type"] == event_type
+    assert ("router_fault_rejected" in ev["extra_json"]) == (event_type == "ISP_FAILURE")
+    assert (ev["description"] == "Gateway erreichbar, externe Ziele nicht") == (event_type == "ISP_FAILURE")
+    assert "closed_after_restart" in ev["extra_json"]
