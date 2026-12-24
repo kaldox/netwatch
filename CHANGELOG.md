@@ -54,6 +54,10 @@ der Version.
   zeigte rund 11 % Paketverlust, den es nicht gab. Wer AdGuard oder Pi-hole betreibt, nimmt die
   Kommentarzeichen wieder weg. `fritzbox.vendor` und die vier `…warning…`-Schwellen sind
   entfernt, sie hatten keine Wirkung. Bestehende `config.yaml` bleiben gültig.
+- **README neu, kürzer und mit Bildern.** Berichtigt sind unter anderem: Die Datenbank ist nicht
+  manipulationssicher. Einen Modus für andere TR-064-Router gibt es nicht. Der Export-Befehl
+  läuft nur im Programmordner. Neu beschrieben ist der Start mit Docker.
+- Die Tests laufen auch mit Python 3.13, der Version im Docker-Image.
 
 ## [1.8.1] – 2026-12-24
 

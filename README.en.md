@@ -1,222 +1,103 @@
 # NetWatch
 
-[🇩🇪 Deutsch](README.md) · **🇬🇧 English**
+[![CI](https://github.com/kaldox/netwatch/actions/workflows/ci.yml/badge.svg)](https://github.com/kaldox/netwatch/actions/workflows/ci.yml)
 
-[![CI](https://github.com/kaldox/netwatch/actions/workflows/ci.yml/badge.svg)](https://github.com/kaldox/netwatch/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE) ![Python](https://img.shields.io/badge/Python-3.11%2B-blue) [![Version](https://img.shields.io/badge/version-1.8.1-informational)](CHANGELOG.md)
+[Deutsch](README.md) · English
 
-**Continuous internet-quality monitoring that pins down *where* your connection problem actually is — your wiring, your line, or your provider.**
+NetWatch monitors an internet connection from a Raspberry Pi, tells provider outages from faults in your own network and turns the results into evidence for the provider.
 
-NetWatch runs 24/7 on a Raspberry Pi (or any always-on Linux box) and answers the questions you can't answer with a one-off speed test:
+![Overview with availability, outages, speed, latency and the latest events](docs/screenshots/uebersicht.png)
 
-- Is my internet *actually* as slow as it feels — and at what times of day?
-- When it drops, is it **my** fault or the **provider's**?
-- Am I getting the speed I pay for — and if not, *why* not?
+<p>
+  <img src="docs/screenshots/geschwindigkeit.png" width="74%" alt="Speed over the last seven days compared with the contract">
+  <img src="docs/screenshots/handy.png" width="23.4%" alt="Overview on a phone">
+</p>
 
-It does this by measuring continuously, classifying outages automatically, reading your router's own view of the line, and producing evidence you can take to your provider.
-
-> **Note:** NetWatch was originally built around the **AVM FritzBox** (very common in German-speaking countries), which is the only fully-supported router today. Other routers work in a limited, experimental mode — see [Router support](#router-support).
-
----
-
-## Why this exists
-
-A normal speed test tells you "you have 33 Mbit/s right now." It does **not** tell you:
-
-- whether that's the provider throttling you, a bad line, or a problem inside your own home;
-- whether the device you're testing from is itself the bottleneck;
-- what your connection looked like last Tuesday at 8pm.
-
-NetWatch separates the problem into **three layers** so the cause is unambiguous:
-
-| Layer | What it checks | Example finding |
-|-------|----------------|-----------------|
-| **1. Home wiring** | The router's own cabling-defect detection | *"An in-house splice is costing ~5.4 Mbit/s"* |
-| **2. The line** | Sync rate & physical max vs. your contract | *"Line maxes out at 41.9 Mbit/s — can't deliver the contracted 50"* |
-| **3. The provider** | Measured throughput vs. what the line syncs at | *"Line syncs 36 Mbit/s, only 31 arrives"* |
-
-Crucially, it also records the **monitoring device's own load** (CPU, RAM, temperature, measurement timing) with every reading — so "your Pi was just overloaded" can be ruled out as an explanation for a bad measurement.
-
----
+The screenshots show made-up data. Dashboard, reports and notifications are in German only.
 
 ## Features
 
-- **Continuous reachability monitoring** (every 5s) — gateway, public IPs, DNS, packet loss, latency, jitter
-- **Automatic outage classification** — distinguishes local-network / ISP / DNS / routing / latency / packet-loss faults with a confidence score
-- **Real throughput tests** (every 15 min) — actual download/upload against Cloudflare, not just ping
-- **Router line readout** (FritzBox via TR-064) — sync rate, physical max, SNR margin, attenuation, connection drops
-- **Router event-log parsing** — captures the router's own warnings, including in-home cabling defects
-- **Self-monitoring** — CPU / RAM / temperature / cycle-time logged per measurement to rule out the measuring device as a cause
-- **Tamper-evident storage** — append-only SQLite, per-event evidence files
-- **Local web dashboard** — dark-themed, offline-capable, with a plain-language verdict on each finding
-- **Provider evidence export** — PDF report (with a **verdict box** up top) + CSV raw data, separating the three layers cleanly; one click in the dashboard or via CLI
-
----
-
-## Screenshots
-
-The dashboard runs locally at `http://<your-pi-ip>:8080`:
-
-- **Übersicht / Overview** — availability ring, current speed, public IP, recent events
-- **Geschwindigkeit / Speed** — download/upload over time with the line-sync reference, hour-of-day pattern, and the FritzBox line-comparison verdict
-- **Ereignisse / Events** — full outage history with a ⚠ flag when the Pi was under load at the time
-- **ISP-Nachweise / ISP evidence** — outages with before/during/after public IP and traceroutes
-
-*(The UI is currently in German.)*
-
----
-
-## Requirements
-
-- Raspberry Pi 4+ (or any always-on Linux box), wired to your router via Ethernet
-- Raspberry Pi OS / Debian (Bookworm or newer)
-- Python 3.11+
-- For FritzBox line data: a FritzBox with TR-064 enabled (**Home Network → Network → Network Settings → "Allow access for applications"**)
-
----
+- Checks the router, three public IP addresses and name resolution every 5 seconds.
+- Classifies faults and stores a traceroute and the device load with each one.
+- Measures download and upload against Cloudflare, about 0.6 GB a day at one test every 30 minutes.
+- Reads connection status and event log from a FritzBox, on DSL also sync rate, noise margin and attenuation.
+- Exports the evidence as PDF with raw data as CSV and keeps a monthly PDF report.
+- Reports outages by Telegram or e-mail if you want.
 
 ## Installation
+
+You need a Raspberry Pi or another Linux machine that is always on and wired to the router.
 
 ```bash
 git clone https://github.com/kaldox/netwatch.git
 cd netwatch
-
-# Copy the example config and edit it for your setup
 cp config/config.example.yaml config/config.yaml
-nano config/config.yaml      # set your contract speed, router host, etc.
+nano config/config.yaml      # enter contract values and FritzBox login
+```
 
-# Install as a systemd service (creates a user, venv, service)
+Start with Docker:
+
+```bash
+docker compose up -d --build
+```
+
+Or as a systemd service on Debian or Raspberry Pi OS (Bookworm or newer). The script installs to `/opt/netwatch`, where the active `config.yaml` then lives too.
+
+```bash
 sudo ./install.sh
 ```
 
-Then open `http://<your-pi-ip>:8080`.
+The dashboard runs at `http://<device-ip>:8080`. It has no login, so keep it inside your home network.
 
-### Manual / development run
+To update, run `git pull`, then `docker compose up -d --build` or `sudo ./update.sh`. Moving from systemd to Docker: [DEPLOY-DOCKER.md](DEPLOY-DOCKER.md) (German).
 
-```bash
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-python -m src.main
-```
+## Settings
 
----
+[config.example.yaml](config/config.example.yaml) explains every value. Restart after a change (`docker compose restart` or `sudo systemctl restart netwatch`). The most important ones:
 
-## Configuration
+| Setting | Meaning |
+|---|---|
+| `fritzbox.contract_download_mbps`, `fritzbox.contract_upload_mbps` | Contracted speed, needed for the comparison. |
+| `fritzbox.username`, `fritzbox.password` | For event log, noise margin and attenuation. Use a separate FritzBox user, the password is stored in plain text. |
+| `fritzbox.enabled` | `false` for other routers. Reachability and speed are still measured. |
+| `targets.local` | Extra targets: a fibre router in front of the FritzBox (short failures count as local) or your own DNS server. |
+| `speedtest.interval_seconds` | Time between speed tests. The example sets 1800 seconds, without an entry it is 900. |
 
-All settings live in `config/config.yaml` (copy it from `config/config.example.yaml`). Key sections:
+The FritzBox only returns connection and DSL values if "Allow access for applications" and "Transmit status information over UPnP" are enabled under "Home Network → Network → Network Settings".
 
-```yaml
-speedtest:
-  enabled: true
-  interval_seconds: 900        # how often to run a real throughput test
+## How faults are classified
 
-fritzbox:
-  enabled: true
-  vendor: "fritzbox"           # "fritzbox" | "generic_tr064" | "none"
-  host: "192.168.178.1"
-  username: "your-fritzbox-user"
-  password: "your-fritzbox-password"   # only for extended DSL diagnostics
-  contract_download_mbps: 0    # your contracted speed (0 = comparison off)
-  contract_upload_mbps: 0
-```
+| Shown as | Condition |
+|---|---|
+| Lokal (local) | The router does not answer, or it was gone shortly before an outage of 5 minutes at most. |
+| ISP-Ausfall (provider) | The router answers, but none of the public IP addresses do. |
+| Routing | Only some of the IP addresses answer. |
+| DNS | The IP addresses answer, but every name lookup fails. |
+| Latenz, Paketverlust (latency, loss) | At least two targets are above 500 ms or above 20 % loss. |
 
-> **Security:** Your router password is stored in `config/config.yaml`, which is git-ignored and installed with `640` permissions (root + service user only). Create a **dedicated FritzBox user** with only the permissions it needs, rather than using your admin password.
+The first four need three measurements in a row. A DNS server on the same device, such as AdGuard or Pi-hole, cannot trigger a provider outage.
 
----
+## Evidence for the provider
 
-## The provider evidence export
-
-Once NetWatch has collected a week or two of data, either straight from the dashboard
-under **ISP-Nachweise → "Provider-Nachweis exportieren"** (pick a period, download links)
-or on the command line:
+Choose a period in the dashboard under "ISP-Nachweise" and export it, or use the console:
 
 ```bash
-sudo -u netwatch /opt/netwatch/venv/bin/python -m src.export_cli 14
+# Docker, last 14 days
+docker compose exec netwatch python -m src.export_cli 14
+
+# systemd
+cd /opt/netwatch && sudo -u netwatch venv/bin/python -m src.export_cli 14
 ```
 
-This produces, under `reports/`:
+The files end up in `reports/`. The PDF starts with the conclusion and also names problems on your side, for example a wiring fault reported by the FritzBox. NetWatch is not a calibrated device and gives no legal advice. For a standardised single measurement in Switzerland there is [networktest.ch](https://www.networktest.ch).
 
-- **`netwatch_providernachweis_<date>.pdf`** — a structured report with a **verdict box (Fazit)** up top (colour-coded overall assessment + key-findings table), separating home-wiring / line / provider, with a measurement-integrity statement
-- **`netwatch_speedtests_<date>.csv`** — every throughput test with the line sync alongside
-- **`netwatch_fritzbox_<date>.csv`** — line sync / max / SNR / attenuation over time
-- **`netwatch_fritzbox_log_<date>.csv`** — classified router log events (sync changes, disconnects, cabling defects)
+## Good to know
 
-### A word on honesty
+- The dashboard shows Swiss time.
+- During an outage the dashboard still shows numbers, events and tables. Charts may be missing because Chart.js comes from the internet.
+- Raw measurements are kept for 30 days (configurable), device load for 14 and FritzBox values for 90. Events, speed tests and daily statistics are never deleted.
+- The measurements are in a normal SQLite file and not protected against later changes.
 
-This tool is designed to make an *honest* case, not to manufacture one. It explicitly surfaces problems on **your** side (in-home wiring, an overloaded measuring device) so that the part you attribute to the provider is clean and defensible. If your router reports an in-home cabling defect, fix that first — otherwise the provider will rightly point to it.
+## Contributing and license
 
-For a one-off official measurement, pair NetWatch's continuous record with an official measurement tool (e.g. **networktest.ch**). NetWatch is the long-term documentation around that snapshot; the report's evaluation uses common reference thresholds (90%, 80%) for orientation, not any statute.
-
----
-
-## Router support
-
-| Router | Mode | What you get |
-|--------|------|--------------|
-| **AVM FritzBox** | ✅ Full | Sync rate, physical max, SNR, attenuation, event log, cabling-defect detection |
-| Generic TR-064 | 🧪 Experimental | Sync rate + link status only (no extended diagnostics) |
-| None | ✅ Works | Full reachability + speed monitoring, no line comparison |
-
-Set this with `fritzbox.vendor` in the config. Adding a new router means implementing one small `RouterProvider` interface in `src/router.py` — **contributions very welcome.**
-
----
-
-## How outage classification works
-
-NetWatch watches all targets and, when things fail, classifies the pattern:
-
-- **Gateway unreachable** → `LOCAL_NETWORK_FAILURE` (your side)
-- **Gateway OK, all external targets down** → `ISP_FAILURE` (provider)
-- **IPs reachable, DNS fails** → `DNS_FAILURE`
-- **Partial reachability** → `ROUTING_FAILURE`
-- **Latency / packet loss over threshold** → `LATENCY_DEGRADATION` / `PACKET_LOSS`
-
-Each event records the public IP before/during/after, runs a traceroute + MTR, and snapshots the Pi's resource state — so you can tell a real outage from a measurement artefact.
-
-**Running AdGuard, Pi-hole, or anything else network-relevant on the same Pi?** `ISP_FAILURE` relies solely on ICMP pings to fixed IPs (1.1.1.1/8.8.8.8/9.9.9.9), with no name resolution at all — a local resolver can neither trigger nor distort it. The DNS checks against public domains use the `nameserver` field in the config to query fixed external servers directly instead of the system resolver (see `config.example.yaml`); your local resolver runs there as its own, separately evaluated diagnostic target that never feeds into the provider assessment. System load (CPU/RAM/cycle time) is captured on every measurement too, so it's likewise independent of whether it was caused by NetWatch itself, AdGuard, or another container on the Pi.
-
----
-
-## Architecture
-
-```
-src/
-├── main.py          # orchestrator: measurement loop, schedulers, signal handling
-├── monitor.py       # parallel reachability/latency/DNS measurement
-├── classifier.py    # outage classification state machine
-├── speedtest.py     # Cloudflare throughput test
-├── fritzbox.py      # FritzBox TR-064 line data + event-log reader
-├── router.py        # vendor-neutral router abstraction (experimental)
-├── resources.py     # CPU/RAM/load/temperature sampling
-├── database.py      # thread-safe SQLite with automatic schema migrations
-├── statistics.py    # daily/monthly aggregation
-├── reports.py       # monthly PDF report
-├── export.py        # provider evidence export (PDF + CSV)
-├── dashboard.py     # Flask web dashboard + JSON API
-├── storage.py       # logging, CSV export, evidence files
-└── notifier.py      # optional Telegram / email alerts
-```
-
-Data is stored in SQLite with WAL mode and automatic, forward-only schema migrations.
-
----
-
-## Contributing
-
-Issues and pull requests welcome — especially:
-
-- Router providers for non-AVM hardware (see `src/router.py`)
-- Dashboard translations (currently German)
-- Additional outage-classification heuristics
-
----
-
-## License
-
-MIT — see [LICENSE](LICENSE).
-
----
-
-## Disclaimer
-
-NetWatch is a measurement and documentation tool, not legal advice. Its output is a long-term technical record, not a one-off calibrated measurement. For formal disputes, combine it with an official measurement tool (e.g. networktest.ch).
+[Contributing](CONTRIBUTING.md) · [Changes](CHANGELOG.md) (German) · [Report a vulnerability](SECURITY.md) · [MIT license](LICENSE)
