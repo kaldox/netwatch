@@ -44,8 +44,9 @@ der Version.
   (`net.ipv4.ping_group_range`), meldete NetWatch unter systemd den Router und alle IP-Adressen
   dauernd als nicht erreichbar, und `mtr` schlug fehl. Der Dienst bekommt das nötige Recht jetzt
   selbst (`AmbientCapabilities`).
-- `install.sh` warnte bei jedem Lauf vor fehlenden Programmen und Rechten, obwohl nichts fehlte.
-  `update.sh` zeigte als Version immer „unknown“.
+- `install.sh` warnte vor fehlenden Programmen, die es gleich danach selbst installiert, und bei
+  jedem Lauf vor einem Recht, das NetWatch nicht braucht. `update.sh` zeigte als Version immer
+  „unknown“.
 - **Datenverlust bei erneuter Installation.** Ein zweiter Lauf von `install.sh` löschte Datenbank,
   Nachweise, Logs und Berichte unter `/opt/netwatch`. `install.sh` und `update.sh` ersetzten die
   eigene `config.yaml` durch die aus dem Klon. Fehlte sie dort, löschten sie die eigene, und
@@ -78,8 +79,8 @@ der Version.
 - **Vorlage `config.example.yaml`.** Das Messziel „Lokaler Resolver“ ist auskommentiert. Ohne
   eigenen DNS-Server auf dem Gerät war es dauernd nicht erreichbar. Wer AdGuard oder Pi-hole
   betreibt, nimmt die Kommentarzeichen wieder weg. `fritzbox.vendor`, die Vertragswerte für den
-  Upload, `dashboard.debug` und die vier `…warning…`-Schwellen sind entfernt, sie hatten keine
-  Wirkung. Bestehende `config.yaml` bleiben gültig.
+  Upload, `dashboard.debug` und die vier `…warning…`-Schwellen sind entfernt, NetWatch wertet
+  sie nirgends aus. Bestehende `config.yaml` bleiben gültig.
 - **README neu, kürzer und mit Bildern.** Berichtigt sind unter anderem: Die Datenbank ist nicht
   manipulationssicher. Einen Modus für andere TR-064-Router gibt es nicht. Der Export-Befehl
   läuft nur im Programmordner. Neu beschrieben ist der Start mit Docker.
