@@ -15,8 +15,7 @@ targets:
       host: "auto"              # auto = detect from routing table
       type: "gateway"
     # Uncomment only if you run your own DNS server (AdGuard, Pi-hole, etc.).
-    # Without one this target fails all the time, and the daily statistics
-    # show about 11 % packet loss that the line does not have.
+    # Without one this target fails all the time.
     # `nameserver` is WHO gets asked (point this at its LAN IP if it doesn't
     # run on the same host as NetWatch), `host` is a real, always-resolvable
     # domain used as the query (an IP literal here would always fail with
@@ -125,11 +124,8 @@ fritzbox:
   # Drei Werte (Maximum / normal verfuegbar / Minimum); der Report vergleicht
   # sie gegen gebraeuchliche Richtwerte. 0 = nicht gesetzt.
   contract_download_mbps: 0            # MAXIMUM Download in Mbit/s (0 = Vergleich aus)
-  contract_upload_mbps: 0              # MAXIMUM Upload in Mbit/s
   contract_normal_download_mbps: 0     # "normalerweise zur Verfuegung stehend" Download
   contract_min_download_mbps: 0        # Minimum Download
-  contract_normal_upload_mbps: 0       # "normalerweise zur Verfuegung stehend" Upload
-  contract_min_upload_mbps: 0          # Minimum Upload
   # Freitext zu den Vertragswerten (Dashboard + Provider-Nachweis), z. B. "vorläufig geschätzt".
   contract_note: ""
 
@@ -149,7 +145,6 @@ logging:
 dashboard:
   host: "0.0.0.0"
   port: 8080
-  debug: false
 
 reports:
   output_dir: "reports"

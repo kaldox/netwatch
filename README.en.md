@@ -53,11 +53,11 @@ To update, run `git pull`, then `docker compose up -d --build` or `sudo ./update
 
 ## Settings
 
-[config.example.yaml](config/config.example.yaml) explains every value. Restart after a change (`docker compose restart` or `sudo systemctl restart netwatch`). The most important ones:
+[config.example.yaml](config/config.example.yaml) lists every value. Restart after a change (`docker compose restart` or `sudo systemctl restart netwatch`). The most important ones:
 
 | Setting | Meaning |
 |---|---|
-| `fritzbox.contract_download_mbps`, `fritzbox.contract_upload_mbps` | Contracted speed, needed for the comparison. |
+| `fritzbox.contract_download_mbps` | Contracted download speed, needed for the comparison. |
 | `fritzbox.username`, `fritzbox.password` | For event log, noise margin and attenuation. Use a separate FritzBox user, the password is stored in plain text. |
 | `fritzbox.enabled` | `false` for other routers. Reachability and speed are still measured. |
 | `targets.local` | Extra targets: a fibre router in front of the FritzBox (short failures count as local) or your own DNS server. |

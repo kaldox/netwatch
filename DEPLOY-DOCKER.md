@@ -77,6 +77,9 @@ gemountetes `data/`-Verzeichnis nur liest. Damit lässt sich zu jedem Ereignis
 zusätzlich zur host-weiten CPU/RAM-Erfassung auch belegen, dass kein anderer
 Container (AdGuard, n8n, was auch immer) gerade die Last verursacht hat.
 
+Liegt NetWatch nicht unter `/opt/netwatch-docker`, passe zuerst in
+`netwatch-docker-stats.sh` den Pfad `NETWATCH_DATA_DIR` an.
+
 ```bash
 sudo cp netwatch-docker-stats.sh /usr/local/bin/
 sudo chmod +x /usr/local/bin/netwatch-docker-stats.sh
@@ -84,9 +87,6 @@ sudo cp netwatch-docker-stats.service netwatch-docker-stats.timer /etc/systemd/s
 sudo systemctl daemon-reload
 sudo systemctl enable --now netwatch-docker-stats.timer
 ```
-
-Liegt NetWatch nicht unter `/opt/netwatch-docker`, passe vorher in
-`netwatch-docker-stats.sh` den Pfad `NETWATCH_DATA_DIR` an.
 
 Läuft alle 10s, schreibt nach `data/docker_stats_snapshot.txt`. NetWatch
 hängt den Inhalt bei jedem neu eröffneten Ereignis als Beweisdatei an

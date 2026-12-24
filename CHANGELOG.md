@@ -61,10 +61,10 @@ der Version.
 - **Bei systemd gilt nur noch `/opt/netwatch/config/config.yaml`.** Änderungen an der `config.yaml`
   im Klon übernehmen `install.sh` und `update.sh` nicht mehr, sobald NetWatch installiert ist.
 - **Vorlage `config.example.yaml`.** Das Messziel „Lokaler Resolver“ ist auskommentiert. Ohne
-  eigenen DNS-Server auf dem Gerät war es dauernd nicht erreichbar, und die Tagesstatistik
-  zeigte rund 11 % Paketverlust, den es nicht gab. Wer AdGuard oder Pi-hole betreibt, nimmt die
-  Kommentarzeichen wieder weg. `fritzbox.vendor` und die vier `…warning…`-Schwellen sind
-  entfernt, sie hatten keine Wirkung. Bestehende `config.yaml` bleiben gültig.
+  eigenen DNS-Server auf dem Gerät war es dauernd nicht erreichbar. Wer AdGuard oder Pi-hole
+  betreibt, nimmt die Kommentarzeichen wieder weg. `fritzbox.vendor`, die Vertragswerte für den
+  Upload, `dashboard.debug` und die vier `…warning…`-Schwellen sind entfernt, sie hatten keine
+  Wirkung. Bestehende `config.yaml` bleiben gültig.
 - **README neu, kürzer und mit Bildern.** Berichtigt sind unter anderem: Die Datenbank ist nicht
   manipulationssicher. Einen Modus für andere TR-064-Router gibt es nicht. Der Export-Befehl
   läuft nur im Programmordner. Neu beschrieben ist der Start mit Docker.
