@@ -34,6 +34,9 @@ der Version.
   Tabellen waren abgeschnitten, ohne dass man sie seitlich schieben konnte.
 - Die leere Seite „Geschwindigkeit“ versprach einen Test alle 15 Minuten. Der Abstand ist aber
   einstellbar (`speedtest.interval_seconds`).
+- **Installation mit `install.sh`.** Die Skripte waren im Repo nicht als ausführbar markiert,
+  `sudo ./install.sh` schlug nach dem Klonen fehl. `rsync` fehlte in der Paketliste, und der
+  am Ende angezeigte Befehl für den PDF-Bericht brach mit einem Fehler ab.
 
 ## [1.8.1] – 2026-12-24
 

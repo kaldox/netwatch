@@ -114,6 +114,7 @@ install_system_packages() {
         dnsutils
         curl
         ca-certificates
+        rsync
     )
 
     log_info "Installing: ${packages[*]}"
@@ -310,9 +311,8 @@ print_summary() {
     echo -e "  ${BLUE}Config:${NC}     ${INSTALL_DIR}/config/config.yaml"
     echo -e "  ${BLUE}Reports:${NC}    ${INSTALL_DIR}/reports/"
     echo ""
-    echo -e "  ${YELLOW}To generate a PDF report:${NC}"
-    echo -e "  sudo -u ${SERVICE_USER} ${INSTALL_DIR}/venv/bin/python -c \\"
-    echo -e "    \"from src.reports import generate_monthly_report; import asyncio; asyncio.run(generate_monthly_report())\""
+    echo -e "  ${YELLOW}To export the provider evidence (last 14 days):${NC}"
+    echo -e "  cd ${INSTALL_DIR} && sudo -u ${SERVICE_USER} venv/bin/python -m src.export_cli 14"
     echo ""
     echo -e "  ${YELLOW}To stop the service:${NC}"
     echo -e "  sudo systemctl stop ${SERVICE_NAME}"
