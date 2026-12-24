@@ -96,6 +96,7 @@ update_files() {
         --exclude='data' \
         --exclude='database' \
         --exclude='reports' \
+        --exclude='/config/config.yaml' \
         "${SCRIPT_DIR}/" "${INSTALL_DIR}/"
 
     log_ok "Application files updated"
@@ -105,20 +106,14 @@ update_config() {
     log_section "Checking Configuration"
 
     local current_config="${INSTALL_DIR}/config/config.yaml"
-    local new_config="${SCRIPT_DIR}/config/config.yaml"
+    local example_config="${INSTALL_DIR}/config/config.example.yaml"
 
     if [[ -f "${current_config}" ]]; then
-        if ! diff -q "${current_config}" "${new_config}" &>/dev/null; then
-            log_warn "config.yaml has changed."
-            log_warn "Your current config is preserved at: ${current_config}"
-            log_warn "New default config available at: ${new_config}.new"
-            cp "${new_config}" "${current_config}.new"
-        else
-            log_ok "Config unchanged"
-        fi
+        log_ok "Your config is kept: ${current_config}"
+        log_info "New settings are described in: ${example_config}"
     else
-        cp "${new_config}" "${current_config}"
-        log_ok "Config installed"
+        cp "${example_config}" "${current_config}"
+        log_warn "No config found, installed the example: ${current_config}"
     fi
 }
 

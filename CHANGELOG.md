@@ -37,6 +37,10 @@ der Version.
 - **Installation mit `install.sh`.** Die Skripte waren im Repo nicht als ausführbar markiert,
   `sudo ./install.sh` schlug nach dem Klonen fehl. `rsync` fehlte in der Paketliste, und der
   am Ende angezeigte Befehl für den PDF-Bericht brach mit einem Fehler ab.
+- **Datenverlust bei erneuter Installation.** Ein zweiter Lauf von `install.sh` löschte Datenbank,
+  Nachweise, Logs und Berichte unter `/opt/netwatch`. `update.sh` ersetzte die eigene
+  `config.yaml` durch die aus dem Klon. Fehlte sie dort, löschte es die eigene und brach ab,
+  während der Dienst gestoppt war.
 
 ## [1.8.1] – 2026-12-24
 

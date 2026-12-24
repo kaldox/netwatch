@@ -167,12 +167,19 @@ create_directories() {
 copy_files() {
     log_section "Copying Application Files"
 
+    # A clone has empty data folders and possibly no config.yaml. Running this script
+    # again must not delete the measurements or the config of the installation.
     rsync -av --delete \
         --exclude='*.pyc' \
         --exclude='__pycache__' \
         --exclude='.git' \
         --exclude='venv' \
         --exclude='*.egg-info' \
+        --exclude='/logs' \
+        --exclude='/data' \
+        --exclude='/database' \
+        --exclude='/reports' \
+        --filter='protect /config/config.yaml' \
         "${SCRIPT_DIR}/" "${INSTALL_DIR}/"
 
     log_ok "Files copied to ${INSTALL_DIR}"
