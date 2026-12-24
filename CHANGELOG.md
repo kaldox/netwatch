@@ -40,6 +40,12 @@ der Version.
   `config.yaml`, sagt es das Skript jetzt, bevor es Pakete installiert. Wer die Skripte im Klon
   mit `chmod +x` ausführbar gemacht hat, braucht vor dem nächsten `git pull` einmal
   `git checkout -- install.sh update.sh`.
+- **Dienst durfte nicht überall pingen.** Wo der Kernel `ping` nicht allen Benutzern erlaubt
+  (`net.ipv4.ping_group_range`), meldete NetWatch unter systemd den Router und alle IP-Adressen
+  dauernd als nicht erreichbar, und `mtr` schlug fehl. Der Dienst bekommt das nötige Recht jetzt
+  selbst (`AmbientCapabilities`).
+- `install.sh` warnte bei jedem Lauf vor fehlenden Programmen und Rechten, obwohl nichts fehlte.
+  `update.sh` zeigte als Version immer „unknown“.
 - **Datenverlust bei erneuter Installation.** Ein zweiter Lauf von `install.sh` löschte Datenbank,
   Nachweise, Logs und Berichte unter `/opt/netwatch`. `install.sh` und `update.sh` ersetzten die
   eigene `config.yaml` durch die aus dem Klon. Fehlte sie dort, löschten sie die eigene, und

@@ -242,16 +242,6 @@ set_permissions() {
     chmod +x "${INSTALL_DIR}/install.sh"
     chmod +x "${INSTALL_DIR}/update.sh"
 
-    # Allow ping for the Python interpreter (cap_net_raw)
-    local python_bin="${INSTALL_DIR}/venv/bin/python"
-    if command -v setcap &>/dev/null; then
-        setcap cap_net_raw+ep "$python_bin" || log_warn "Could not set cap_net_raw on python — ping may require sudo"
-    else
-        log_warn "setcap not found — installing libcap2-bin"
-        apt-get install -y libcap2-bin --quiet
-        setcap cap_net_raw+ep "$python_bin" || log_warn "Could not set cap_net_raw"
-    fi
-
     log_ok "Permissions configured"
 }
 
@@ -358,8 +348,8 @@ main() {
     check_os
     check_python
     check_config
-    check_network_tools
     install_system_packages
+    check_network_tools
     create_user
     create_directories
     copy_files

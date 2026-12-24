@@ -20,6 +20,10 @@ TimeoutStopSec=30
 
 # Security hardening
 NoNewPrivileges=true
+# ping and mtr need raw sockets. NoNewPrivileges switches off the rights of these programs,
+# so the service has to pass this one on.
+AmbientCapabilities=CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_RAW
 ProtectSystem=strict
 ProtectHome=true
 ReadWritePaths=/opt/netwatch/logs /opt/netwatch/data /opt/netwatch/database /opt/netwatch/reports

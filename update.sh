@@ -163,11 +163,6 @@ update_permissions() {
     chmod +x "${INSTALL_DIR}/install.sh"
     chmod +x "${INSTALL_DIR}/update.sh"
 
-    local python_bin="${INSTALL_DIR}/venv/bin/python"
-    if command -v setcap &>/dev/null; then
-        setcap cap_net_raw+ep "$python_bin" 2>/dev/null || true
-    fi
-
     log_ok "Permissions updated"
 }
 
@@ -208,7 +203,7 @@ run_tests() {
 
 print_summary() {
     local version
-    version=$(cd "${INSTALL_DIR}" && git describe --tags --always 2>/dev/null || echo "unknown")
+    version=$(git -C "${SCRIPT_DIR}" describe --tags --always 2>/dev/null || echo "unknown")
 
     echo ""
     echo -e "${GREEN}════════════════════════════════════════════════════════${NC}"
