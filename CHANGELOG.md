@@ -32,6 +32,8 @@ der Version.
   ein Hinweis.
 - **Dashboard auf dem Handy.** Zwei Karten der Übersicht ragten über den Rand, und breite
   Tabellen waren abgeschnitten, ohne dass man sie seitlich schieben konnte.
+- Die leere Seite „Geschwindigkeit“ versprach einen Test alle 15 Minuten. Der Abstand ist aber
+  einstellbar (`speedtest.interval_seconds`).
 
 ## [1.8.1] – 2026-12-24
 

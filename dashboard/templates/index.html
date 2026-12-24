@@ -912,7 +912,7 @@ async function loadSpeedChart() {
 
   if (!rows.length) {
     document.getElementById('speed-table').innerHTML =
-      '<div class="empty">Noch keine Geschwindigkeitsmessungen — der erste Test läuft kurz nach dem Start, danach alle 15 Minuten</div>';
+      '<div class="empty">Noch keine Geschwindigkeitsmessungen. Der erste Test läuft kurz nach dem Start.</div>';
     ['speed-avg-down','speed-avg-up','speed-min-down','speed-max-down'].forEach(id=>{
       const el = document.getElementById(id); if (el) el.textContent = '–';
     });
