@@ -45,6 +45,8 @@ der Version.
   Resolver, auch wenn gar keiner gemessen wird.
 - **Nachweisdatei pro Ereignis.** Begann während eines Ausfalls ein zweites Ereignis, fehlte für
   den Ausfall die JSON-Datei unter `data/evidence/`.
+- Die Ausfallzeit auf der Seite „ISP-Nachweise“ enthält auch lokale Ausfälle und heisst jetzt
+  „Ausfallzeit gesamt“.
 
 ### Geändert
 - **Vorlage `config.example.yaml`.** Das Messziel „Lokaler Resolver“ ist auskommentiert. Ohne
