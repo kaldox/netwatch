@@ -30,6 +30,8 @@ der Version.
   Seite auf. Während eines Ausfalls blieb sie leer oder zeigte keine einzige Zahl. Zahlen,
   Ereignisse und Tabellen erscheinen jetzt auch ohne Internet, anstelle der Diagramme steht
   ein Hinweis.
+- **Dashboard auf dem Handy.** Zwei Karten der Übersicht ragten über den Rand, und breite
+  Tabellen waren abgeschnitten, ohne dass man sie seitlich schieben konnte.
 
 ## [1.8.1] – 2026-12-24
 
