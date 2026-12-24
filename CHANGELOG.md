@@ -47,6 +47,9 @@ der Version.
 - `install.sh` warnte vor fehlenden Programmen, die es gleich danach selbst installiert, und bei
   jedem Lauf vor einem Recht, das NetWatch nicht braucht. `update.sh` zeigte als Version immer
   „unknown“.
+- **Abgebrochenes Update.** Misslang bei `update.sh` ein Schritt, zum Beispiel weil das Internet
+  fehlte, blieb NetWatch ausgeschaltet. Die Pakete lädt es jetzt, bevor es den Dienst stoppt, und
+  nach einem Fehler startet es ihn wieder.
 - **Datenverlust bei erneuter Installation.** Ein zweiter Lauf von `install.sh` löschte Datenbank,
   Nachweise, Logs und Berichte unter `/opt/netwatch`. `install.sh` und `update.sh` ersetzten die
   eigene `config.yaml` durch die aus dem Klon. Fehlte sie dort, löschten sie die eigene, und

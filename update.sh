@@ -73,8 +73,16 @@ backup_current() {
 }
 
 # --- Update ------------------------------------------------------------------
+# While the service is stopped, nothing is measured. If a step fails in between, start it again.
+start_after_error() {
+    log_error "Update not finished, starting the service again"
+    log_warn "Fix the error above, then run this script once more."
+    systemctl start "${SERVICE_NAME}"
+}
+
 stop_service() {
     log_section "Stopping Service"
+    trap start_after_error EXIT
     if systemctl is-active --quiet "${SERVICE_NAME}"; then
         systemctl stop "${SERVICE_NAME}"
         log_ok "Service stopped"
@@ -120,9 +128,10 @@ update_config() {
 update_dependencies() {
     log_section "Updating Python Dependencies"
 
+    # Runs before the service is stopped: without internet the old version simply keeps running.
     "${INSTALL_DIR}/venv/bin/pip" install \
         --upgrade \
-        --requirement "${INSTALL_DIR}/requirements.txt" \
+        --requirement "${SCRIPT_DIR}/requirements.txt" \
         --quiet
 
     log_ok "Dependencies updated"
@@ -168,6 +177,7 @@ update_permissions() {
 
 start_service() {
     log_section "Starting Service"
+    trap - EXIT
     systemctl start "${SERVICE_NAME}"
 
     sleep 2
@@ -225,10 +235,10 @@ main() {
     check_root
     check_install
     backup_current
+    update_dependencies
     stop_service
     update_files
     update_config
-    update_dependencies
     update_service
     update_permissions
     run_tests
