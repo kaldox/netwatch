@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>NetWatch · {{ hostname }}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root {
   --bg:       #080B10;
@@ -254,6 +254,12 @@ canvas{max-width:100%}
 /* ── SPARKLINE CONTAINER ── */
 .spark-wrap{position:relative;height:160px}
 .spark-wrap canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
+body:not(.charts-ready) .spark-wrap::after{
+  content:'Diagramme brauchen Internet (Chart.js). Nach dem Ausfall die Seite neu laden.';
+  position:absolute;inset:0;display:grid;place-content:center;text-align:center;
+  color:var(--text2);font-size:12px;visibility:hidden;animation:show-hint 0s 1s forwards;
+}
+@keyframes show-hint{to{visibility:visible}}
 
 /* ── METRIC ROW on ISP page ── */
 .isp-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:20px}
@@ -596,16 +602,27 @@ canvas{max-width:100%}
 
 </main>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script>
-// ── Global defaults for Chart.js ──
-Chart.defaults.color = '#6B7E95';
-Chart.defaults.borderColor = '#1E2D40';
-Chart.defaults.font.family = "'Inter', system-ui, sans-serif";
-
 const GRID = '#1A2232';
 const charts = {};
+const waiting = {};
 let currentPage = 'overview';
+
+// ── Charts ──
+// Chart.js comes from a CDN, so it is missing during the very outages this page is opened for.
+// Numbers and tables must not depend on it: always draw through this function.
+function drawChart(canvas, config) {
+  if (!window.Chart) { waiting[canvas.id] = [canvas, config]; return; }
+  charts[canvas.id]?.destroy();
+  charts[canvas.id] = new Chart(canvas, config);
+}
+function chartsReady() {
+  Chart.defaults.color = '#6B7E95';
+  Chart.defaults.borderColor = '#1E2D40';
+  Chart.defaults.font.family = "'Inter', system-ui, sans-serif";
+  document.body.classList.add('charts-ready');
+  Object.values(waiting).forEach(args => drawChart(...args));
+}
 
 // ── Nav ──
 function showPage(name) {
@@ -708,24 +725,6 @@ function resourceFlag(ev) {
   }
   return '';
 }
-function makeChart(id, type, labels, datasets, opts={}) {
-  const canvas = document.getElementById(id);
-  if (!canvas) return;
-  if (charts[id]) charts[id].destroy();
-  charts[id] = new Chart(canvas, {
-    type, data: { labels, datasets },
-    options: {
-      responsive: true, maintainAspectRatio: false,
-      animation: { duration: 400 },
-      plugins: { legend: { labels: { color: '#6B7E95', boxWidth: 10, font:{size:11} } } },
-      scales: {
-        x: { ticks:{ color:'#3D5166', maxTicksLimit:8, font:{size:10} }, grid:{ color:GRID } },
-        y: { ticks:{ color:'#3D5166', font:{size:10} }, grid:{ color:GRID } }
-      },
-      ...opts
-    }
-  });
-}
 
 // ── Ring arc update ──
 function setRing(pct) {
@@ -814,12 +813,11 @@ async function buildLatencyMini(id, target, hours) {
     .then(r=>r.json()).catch(()=>({labels:[],latency_ms:[]}));
   const canvas = document.getElementById(id);
   if (!canvas) return;
-  if (charts[id]) charts[id].destroy();
   const ctx = canvas.getContext('2d');
   const grad = ctx.createLinearGradient(0, 0, 0, canvas.height || 160);
   grad.addColorStop(0, 'rgba(0,212,255,.18)');
   grad.addColorStop(1, 'rgba(0,212,255,0)');
-  charts[id] = new Chart(canvas, {
+  drawChart(canvas, {
     type: 'line',
     data: {
       labels: data.labels.map(fmtAxis),
@@ -876,8 +874,7 @@ async function loadLatencyChart() {
 
   const canvas1 = document.getElementById('chart-latency');
   if (canvas1) {
-    if (charts['chart-latency']) charts['chart-latency'].destroy();
-    charts['chart-latency'] = new Chart(canvas1, {
+    drawChart(canvas1, {
       type:'line', data:{
         labels,
         datasets:[{ label:`Latenz · ${target}`, data:data.latency_ms,
@@ -889,8 +886,7 @@ async function loadLatencyChart() {
 
   const canvas2 = document.getElementById('chart-jitter');
   if (canvas2) {
-    if (charts['chart-jitter']) charts['chart-jitter'].destroy();
-    charts['chart-jitter'] = new Chart(canvas2, {
+    drawChart(canvas2, {
       type:'line', data:{
         labels,
         datasets:[{ label:'Paketverlust %', data:data.packet_loss_percent,
@@ -1117,7 +1113,6 @@ async function loadSpeedChart() {
   }
   const canvas = document.getElementById('chart-speed');
   if (canvas) {
-    if (charts['chart-speed']) charts['chart-speed'].destroy();
     const ctx = canvas.getContext('2d');
     const gradDown = ctx.createLinearGradient(0,0,0,canvas.clientHeight||240);
     gradDown.addColorStop(0, 'rgba(0,212,255,.2)');
@@ -1152,7 +1147,7 @@ async function loadSpeedChart() {
       });
     }
 
-    charts['chart-speed'] = new Chart(canvas, {
+    drawChart(canvas, {
       type: 'line',
       data: { labels: sorted.map(r => fmtAxis(r.timestamp)), datasets },
       options: {
@@ -1182,8 +1177,7 @@ async function loadSpeedChart() {
 
   const canvas2 = document.getElementById('chart-speed-hourly');
   if (canvas2) {
-    if (charts['chart-speed-hourly']) charts['chart-speed-hourly'].destroy();
-    charts['chart-speed-hourly'] = new Chart(canvas2, {
+    drawChart(canvas2, {
       type: 'bar',
       data: {
         labels: Array.from({length:24}, (_,h) => `${h}:00`),
@@ -1234,8 +1228,7 @@ async function loadPacketLossChart() {
     .then(r=>r.json()).catch(()=>({labels:[],packet_loss_percent:[]}));
   const canvas = document.getElementById('chart-packetloss');
   if (!canvas) return;
-  if (charts['chart-packetloss']) charts['chart-packetloss'].destroy();
-  charts['chart-packetloss'] = new Chart(canvas, {
+  drawChart(canvas, {
     type:'bar',
     data:{ labels:data.labels.map(fmtAxis), datasets:[{
       label:'Paketverlust %',
@@ -1402,8 +1395,7 @@ async function loadDailyStats() {
 
   const canvas = document.getElementById('chart-daily-avail');
   if (canvas) {
-    if (charts['chart-daily-avail']) charts['chart-daily-avail'].destroy();
-    charts['chart-daily-avail'] = new Chart(canvas, {
+    drawChart(canvas, {
       type:'bar',
       data:{ labels:sorted.map(r=>r.date_str), datasets:[{
         label:'Verfügbarkeit % (Tag nach UTC)',
@@ -1448,5 +1440,6 @@ async function loadDailyStats() {
 loadOverview();
 setInterval(() => { if (currentPage === 'overview') loadOverview(); }, 30000);
 </script>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" onload="chartsReady()"></script>
 </body>
 </html>

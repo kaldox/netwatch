@@ -25,6 +25,12 @@ der Version.
 
 ## [Unreleased]
 
+### Behoben
+- **Dashboard ohne Internet.** Schriften und Chart.js kommen von fremden Servern und hielten die
+  Seite auf. Während eines Ausfalls blieb sie leer oder zeigte keine einzige Zahl. Zahlen,
+  Ereignisse und Tabellen erscheinen jetzt auch ohne Internet, anstelle der Diagramme steht
+  ein Hinweis.
+
 ## [1.8.1] – 2026-12-24
 
 ### Behoben
