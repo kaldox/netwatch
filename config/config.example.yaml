@@ -89,7 +89,7 @@ public_ip:
 speedtest:
   enabled: true
   # Real download/upload throughput test (~11 MB down + 1 MB up per run, saturates the line for a
-  # few seconds). Every 30 min ≈ 0.5 GB/day; 900 (15 min) gives more samples at ≈ 1 GB/day.
+  # few seconds). Every 30 min ≈ 0.6 GB/day; 900 (15 min) gives more samples at ≈ 1.2 GB/day.
   interval_seconds: 1800
   timeout_seconds: 30
   # Wie schnell ist das Messgerät selbst angebunden (Mbit/s)? Liegt zwischen ihm und dem Router
