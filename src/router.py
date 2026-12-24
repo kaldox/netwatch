@@ -11,8 +11,8 @@ without touching the rest of the codebase. Contributions welcome — see
 CONTRIBUTING.md. Only the FritzBox provider is production-ready today;
 others are stubs / community territory.
 
-A router provider returns a RouterLineStatus, which the rest of NetWatch
-treats uniformly regardless of vendor.
+A router provider returns a RouterLineStatus. Nothing uses this module yet:
+main.py calls src/fritzbox.py directly, so `fritzbox.vendor` has no effect.
 """
 
 from __future__ import annotations

@@ -2,7 +2,7 @@
 NetWatch – Provider export CLI.
 
 Usage (on the Pi):
-    sudo -u netwatch /opt/netwatch/venv/bin/python -m src.export_cli [days]
+    cd /opt/netwatch && sudo -u netwatch venv/bin/python -m src.export_cli [days]
 
 Generates a provider evidence PDF + CSV files under reports/ for the last
 N days (default 14).

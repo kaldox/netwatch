@@ -342,7 +342,7 @@ class NetWatch:
 
                 # Per-container resource snapshot at the moment the event
                 # fired, if a host-side snapshotter is set up (see
-                # scripts/docker-stats-snapshot.sh). Rules out "some other
+                # netwatch-docker-stats.sh). Rules out "some other
                 # container was hogging the Pi" at the same granularity the
                 # host-wide CPU/RAM snapshot already rules out the Pi as a
                 # whole. Best-effort: silently absent on non-Docker setups.
