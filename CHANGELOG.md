@@ -74,6 +74,8 @@ der Version.
 - **README neu, kürzer und mit Bildern.** Berichtigt sind unter anderem: Die Datenbank ist nicht
   manipulationssicher. Einen Modus für andere TR-064-Router gibt es nicht. Der Export-Befehl
   läuft nur im Programmordner. Neu beschrieben ist der Start mit Docker.
+- Fünf Python-Pakete, die NetWatch nie benutzt hat, werden nicht mehr installiert: `aiohttp`,
+  `aiosqlite`, `pydantic`, `schedule` und `pytest-asyncio`.
 - Die CI testet auch mit Python 3.13, der Version im Docker-Image.
 
 ## [1.8.1] – 2026-12-24
