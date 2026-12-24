@@ -62,6 +62,8 @@ der Version.
 - **Antwort des IP-Dienstes.** Das Dashboard setzte sie ungeprüft in die Seite ein, ein
   manipulierter Dienst hätte dort Skripte ausführen können. Gespeichert wird jetzt nur noch eine
   gültige IP-Adresse.
+- **IP-Wechsel, die keine waren.** Antwortete `api.ipify.org` nicht, trug NetWatch vom zweiten
+  Dienst die IPv6-Adresse als IPv4 ein. Das zählte als zwei Wechsel.
 - Die Ausfallzeit auf der Seite „ISP-Nachweise“ enthält auch lokale Ausfälle und heisst jetzt
   „Ausfallzeit gesamt“.
 - Die Seite „Geschwindigkeit“ nannte eine Leitung mit hoher SNR-Marge „providerseitig konservativ

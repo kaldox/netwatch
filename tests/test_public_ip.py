@@ -39,7 +39,7 @@ def _watch(db, lookups):
     seq = iter(lookups)          # one (ipv4, ipv6) pair per check
     pending = []
 
-    def fake_get_public_ip(providers, timeout=10):
+    def fake_get_public_ip(providers, timeout=10, version=4):
         if not pending:
             pending.extend(next(seq))
         return pending.pop(0)
@@ -148,4 +148,13 @@ def test_only_an_ip_address_is_taken_from_the_lookup_service(monkeypatch, answer
 def test_ipv6_address_is_kept_as_the_service_wrote_it(monkeypatch):
     monkeypatch.setattr("urllib.request.urlopen",
                         lambda url, timeout: io.BytesIO(b'{"ip": "2001:DB8:0:0::7"}'))
-    assert get_public_ip(["v6"]) == "2001:DB8:0:0::7"     # rewriting it would count as an IP change
+    assert get_public_ip(["v6"], version=6) == "2001:DB8:0:0::7"     # rewriting it would count as an IP change
+
+
+def test_ipv6_answer_is_no_ipv4_address(monkeypatch):
+    """api64.ipify.org answers with the IPv6 address if there is one."""
+    answers = {"api64": b'{"ip": "2001:db8::7"}', "api": b'{"ip": "203.0.113.7"}'}
+    monkeypatch.setattr("urllib.request.urlopen", lambda url, timeout: io.BytesIO(answers[url]))
+    assert get_public_ip(["api64"]) is None
+    assert get_public_ip(["api64", "api"]) == "203.0.113.7"
+    assert get_public_ip(["api", "api64"], version=6) == "2001:db8::7"

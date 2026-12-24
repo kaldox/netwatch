@@ -139,7 +139,7 @@ class NetWatch:
         where only 15 real ones happened."""
         try:
             ipv4 = get_public_ip(self.cfg.public_ip.providers, timeout=_IP_LOOKUP_TIMEOUT)
-            ipv6 = get_public_ip(self.cfg.public_ip.ipv6_providers, timeout=_IP_LOOKUP_TIMEOUT)
+            ipv6 = get_public_ip(self.cfg.public_ip.ipv6_providers, timeout=_IP_LOOKUP_TIMEOUT, version=6)
             latest = self.db.get_latest_public_ip()   # latest *known* address
             if ipv4 is None and ipv6 is None:
                 logger.info("Public IP lookup failed – keeping last known address")
