@@ -38,9 +38,9 @@ der Version.
   `sudo ./install.sh` schlug nach dem Klonen fehl. `rsync` fehlte in der Paketliste, und der
   am Ende angezeigte Befehl für den PDF-Bericht brach mit einem Fehler ab.
 - **Datenverlust bei erneuter Installation.** Ein zweiter Lauf von `install.sh` löschte Datenbank,
-  Nachweise, Logs und Berichte unter `/opt/netwatch`. `update.sh` ersetzte die eigene
-  `config.yaml` durch die aus dem Klon. Fehlte sie dort, löschte es die eigene und brach ab,
-  während der Dienst gestoppt war.
+  Nachweise, Logs und Berichte unter `/opt/netwatch`. `install.sh` und `update.sh` ersetzten die
+  eigene `config.yaml` durch die aus dem Klon. Fehlte sie dort, löschten sie die eigene, und
+  `update.sh` brach ab, während der Dienst gestoppt war.
 - **Provider-Nachweis ohne eigenen DNS-Server.** Der Bericht verwies auf Zahlen zum lokalen
   Resolver, auch wenn gar keiner gemessen wird.
 - **Nachweisdatei pro Ereignis.** Begann während eines Ausfalls ein zweites Ereignis, fehlte für
@@ -49,6 +49,8 @@ der Version.
   „Ausfallzeit gesamt“.
 
 ### Geändert
+- **Bei systemd gilt nur noch `/opt/netwatch/config/config.yaml`.** Änderungen an der `config.yaml`
+  im Klon übernehmen `install.sh` und `update.sh` nicht mehr, sobald NetWatch installiert ist.
 - **Vorlage `config.example.yaml`.** Das Messziel „Lokaler Resolver“ ist auskommentiert. Ohne
   eigenen DNS-Server auf dem Gerät war es dauernd nicht erreichbar, und die Tagesstatistik
   zeigte rund 11 % Paketverlust, den es nicht gab. Wer AdGuard oder Pi-hole betreibt, nimmt die

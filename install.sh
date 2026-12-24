@@ -167,8 +167,8 @@ create_directories() {
 copy_files() {
     log_section "Copying Application Files"
 
-    # A clone has empty data folders and possibly no config.yaml. Running this script
-    # again must not delete the measurements or the config of the installation.
+    # A clone has empty data folders and an older config.yaml or none. Running this script
+    # again must not touch the measurements or the config of the installation.
     rsync -av --delete \
         --exclude='*.pyc' \
         --exclude='__pycache__' \
@@ -179,10 +179,17 @@ copy_files() {
         --exclude='/data' \
         --exclude='/database' \
         --exclude='/reports' \
-        --filter='protect /config/config.yaml' \
+        --exclude='/config/config.yaml' \
         "${SCRIPT_DIR}/" "${INSTALL_DIR}/"
 
     log_ok "Files copied to ${INSTALL_DIR}"
+
+    local config="${INSTALL_DIR}/config/config.yaml"
+    if [[ -f "${config}" ]]; then
+        log_ok "Your config is kept: ${config}"
+    else
+        cp "${SCRIPT_DIR}/config/config.yaml" "${config}"
+    fi
 }
 
 create_virtualenv() {
