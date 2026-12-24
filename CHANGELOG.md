@@ -47,6 +47,9 @@ der Version.
   den Ausfall die JSON-Datei unter `data/evidence/`.
 - Die Ausfallzeit auf der Seite „ISP-Nachweise“ enthält auch lokale Ausfälle und heisst jetzt
   „Ausfallzeit gesamt“.
+- Die Seite „Geschwindigkeit“ nannte eine Leitung mit hoher SNR-Marge „providerseitig konservativ
+  konfiguriert“. Das lässt sich nicht belegen. Jetzt steht dort nur der Messwert mit dem Rat,
+  beim Provider nachzufragen.
 
 ### Geändert
 - **Bei systemd gilt nur noch `/opt/netwatch/config/config.yaml`.** Änderungen an der `config.yaml`

@@ -1085,9 +1085,8 @@ async function loadSpeedChart() {
     const snr = fritzLatest?.dsl_down_snr_db;
     if (snr != null && snr > 12) {
       parts.push(
-        `Auffällig hohe SNR-Marge von ${snr.toFixed(1)} dB (üblich ~6 dB) — ` +
-        `die Leitung ist providerseitig konservativ konfiguriert und könnte vermutlich höher syncen. ` +
-        `Lohnender Punkt zur Nachfrage beim Provider.`
+        `Hohe SNR-Marge von ${snr.toFixed(1)} dB (üblich ~6 dB). ` +
+        `Frag beim Provider nach, ob die Leitung höher syncen kann.`
       );
     }
 
