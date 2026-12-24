@@ -433,13 +433,30 @@ class NetWatch:
     # Daily statistics
     # ------------------------------------------------------------------
 
-    def _close_stale_events(self, boot: datetime) -> None:
+    def _settle_open_events(self) -> None:
+        """Before the first measurement: close the events a previous run left open and correct
+        router faults. The evidence files come last, so that they carry the final event type."""
+        closed: list[tuple[str, str]] = []
+        try:
+            closed = self._close_stale_events(datetime.now(timezone.utc))
+        except Exception as exc:
+            logger.error("Closing stale events failed: %s", exc, exc_info=True)
+        try:
+            self._reclassify_router_faults()
+        except Exception as exc:
+            logger.error("Router-fault reclassification failed: %s", exc, exc_info=True)
+        for event_id, started_at in closed:
+            self._save_evidence(event_id, started_at)
+
+    def _close_stale_events(self, boot: datetime) -> list[tuple[str, str]]:
         """Events still open at startup were left behind by a restart: the
         classifier keeps open events only in memory, so nothing would ever close
         them and the daily statistics would count them as downtime until
         midnight. End each at the last measurement before the restart gap and
-        recompute the daily statistics of the affected days."""
+        recompute the daily statistics of the affected days.
+        Returns (event_id, started_at) of the closed events."""
         days: set[date] = set()
+        closed: list[tuple[str, str]] = []
         for ev in self.db.get_open_events():
             try:
                 start = datetime.fromisoformat(ev["started_at"])
@@ -460,6 +477,7 @@ class NetWatch:
                 self.db.close_stale_event(
                     ev["event_id"], end_s, duration,
                     "beim Start %s geschlossen (%s)" % (boot.isoformat(timespec="seconds"), how))
+                closed.append((ev["event_id"], ev["started_at"]))
                 logger.warning("Stale %s from %s closed at %s (%.0fs) after restart",
                                ev["event_type"], ev["started_at"], end_s, duration)
                 d = start.astimezone(timezone.utc).date()
@@ -470,6 +488,7 @@ class NetWatch:
                 logger.error("Could not close stale event %s: %s", ev.get("event_id"), exc)
         for d in sorted(days):
             self._compute_and_store_daily_stats(d)
+        return closed
 
     def _reclassify_router_faults(self) -> None:
         """Correct old ISP_FAILURE events that were really router faults
@@ -870,16 +889,7 @@ class NetWatch:
         signal.signal(signal.SIGTERM, _handle_signal)
         signal.signal(signal.SIGINT, _handle_signal)
 
-        # Before the first measurement: close events a previous run left open.
-        try:
-            self._close_stale_events(datetime.now(timezone.utc))
-        except Exception as exc:
-            logger.error("Closing stale events failed: %s", exc, exc_info=True)
-        try:
-            self._reclassify_router_faults()
-        except Exception as exc:
-            logger.error("Router-fault reclassification failed: %s", exc, exc_info=True)
-
+        self._settle_open_events()
         self._start_dashboard()
         self._start_speedtest_loop()
         self._refresh_public_ip(force=True)

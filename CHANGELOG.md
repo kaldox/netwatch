@@ -43,8 +43,8 @@ der Version.
   `update.sh` brach ab, während der Dienst gestoppt war.
 - **Provider-Nachweis ohne eigenen DNS-Server.** Der Bericht verwies auf Zahlen zum lokalen
   Resolver, auch wenn gar keiner gemessen wird.
-- **Nachweisdatei pro Ereignis.** Begann während eines Ausfalls ein zweites Ereignis, fehlte für
-  den Ausfall die JSON-Datei unter `data/evidence/`.
+- **Nachweisdatei pro Ereignis.** Begann während eines Ausfalls ein zweites Ereignis oder startete
+  NetWatch mittendrin neu, fehlte für den Ausfall die JSON-Datei unter `data/evidence/`.
 - Die Ausfallzeit auf der Seite „ISP-Nachweise“ enthält auch lokale Ausfälle und heisst jetzt
   „Ausfallzeit gesamt“.
 - Die Seite „Geschwindigkeit“ nannte eine Leitung mit hoher SNR-Marge „providerseitig konservativ
