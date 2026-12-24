@@ -8,6 +8,7 @@ der Version.
 
 | Version | Datum | Das Wichtigste |
 |---|---|---|
+| [1.8.1](#181--2026-12-24) | 2026-12-24 | Docker: `init: true` räumt liegengebliebene `mtr`-Prozesse (Zombies) auf |
 | [1.8.0](#180--2026-11-15) | 2026-11-15 | Glasfaser: keine DSL-Werte mehr als aktuell, Glasfaser-Router als Messziel, Messgrenze im Heimnetz statt falscher „Drosselung“ |
 | [1.7.2](#172--2026-11-12) | 2026-11-12 | Monatsbericht wird nach Monatsende abgeschlossen – der letzte Tag fehlte bisher |
 | [1.7.1](#171--2026-11-05) | 2026-11-05 | Dashboard zeigt alle Zeiten in Schweizer Ortszeit statt UTC; Tagesstatistik als UTC-Tage beschriftet |
@@ -23,6 +24,14 @@ der Version.
 | [1.0.0](#100--2026-06-22) | 2026-06-22 | Erste Version |
 
 ## [Unreleased]
+
+## [1.8.1] – 2026-12-24
+
+### Behoben
+- **Docker: Zombie-Prozesse.** `mtr` lässt pro Lauf einen Hilfsprozess zurück, den im Container
+  niemand abräumte (482 Stück in 24 Stunden). `init: true` in der Compose-Datei setzt einen
+  kleinen Init-Prozess als PID 1 ein, der sie aufräumt. Zum Übernehmen reicht
+  `docker compose up -d`, ein neues Image ist nicht nötig.
 
 ## [1.8.0] – 2026-11-15
 
@@ -347,7 +356,8 @@ hinter einem Glasfaser-Router und meldet über TR-064 als „Sync“ nur noch ih
 - systemd-Dienst mit `install.sh`
 - Optionale Benachrichtigung per Telegram oder E-Mail
 
-[Unreleased]: https://github.com/kaldox/netwatch/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/kaldox/netwatch/compare/v1.8.1...HEAD
+[1.8.1]: https://github.com/kaldox/netwatch/compare/v1.8.0...v1.8.1
 [1.8.0]: https://github.com/kaldox/netwatch/compare/v1.7.2...v1.8.0
 [1.7.2]: https://github.com/kaldox/netwatch/compare/v1.7.1...v1.7.2
 [1.7.1]: https://github.com/kaldox/netwatch/compare/v1.7.0...v1.7.1

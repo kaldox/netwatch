@@ -5,6 +5,10 @@ services:
     container_name: netwatch
     restart: unless-stopped
 
+    # Small init process as PID 1: it reaps the helper processes mtr leaves
+    # behind. Without it they piled up as zombies (482 in one day, 2026-12-24).
+    init: true
+
     # Host networking is required: NetWatch reads the host's default gateway
     # and network interface and talks to the FritzBox directly. Without this
     # it would only see Docker's internal bridge network.
