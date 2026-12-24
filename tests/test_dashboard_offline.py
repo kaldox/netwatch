@@ -33,3 +33,11 @@ def test_charts_are_drawn_only_when_chart_js_is_there():
 def test_missing_charts_are_explained():
     html = TEMPLATE.read_text(encoding="utf-8")
     assert "body:not(.charts-ready) .spark-wrap::after" in html
+
+
+def test_values_from_outside_are_escaped():
+    html = TEMPLATE.read_text(encoding="utf-8")
+    outside = r"\b(?:public_ipv[46]_\w+|r\.ipv[46]|r\.target_host|r\.tool|contract_note|\.description|\.output)\b"
+    shown = [e for e in re.findall(r"\$\{([^{}]*)\}", html) if re.search(outside, e)]
+    assert len(shown) >= 10
+    assert [e for e in shown if not e.startswith("escHtml(")] == []

@@ -312,17 +312,19 @@ def get_public_ip(
     providers: list[str],
     timeout: int = 10,
 ) -> Optional[str]:
-    """Try each provider in turn and return the first successful result."""
+    """Try each provider in turn and return the first answer that is an IP address.
+
+    The address is shown in the dashboard and in the reports, so nothing else may get through."""
     import urllib.request
     import json
 
     for url in providers:
         try:
             with urllib.request.urlopen(url, timeout=timeout) as resp:
-                data = json.loads(resp.read().decode())
-                ip = data.get("ip")
-                if ip:
-                    return ip
+                ip = json.loads(resp.read().decode())["ip"]
+            ipaddress.ip_address(ip)
+            if "%" not in ip:     # ip_address() accepts any text after the % of an IPv6 address
+                return ip
         except Exception:
             continue
     return None

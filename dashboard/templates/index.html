@@ -984,7 +984,7 @@ async function loadSpeedChart() {
     } else {
       txt += `Ohne Vertragswert gibt es keinen Bezugswert für eine Drosselung.`;
     }
-    if (fritzLatest?.contract_note) txt += ` <em>Vertragswerte: ${fritzLatest.contract_note}.</em>`;
+    if (fritzLatest?.contract_note) txt += ` <em>Vertragswerte: ${escHtml(fritzLatest.contract_note)}.</em>`;
     const warn = pct != null && pct < 50;
     verdict.style.background = warn ? 'rgba(255,69,96,.1)' : 'rgba(0,212,255,.06)';
     verdict.style.border = warn ? '1px solid rgba(255,69,96,.3)' : '1px solid rgba(0,212,255,.25)';
@@ -1261,7 +1261,7 @@ async function loadEvents() {
       <td>${typeBadge(ev.event_type)}</td>
       <td class="mono" style="color:var(--text2)">${ev.duration_human || '–'}</td>
       <td class="mono" style="color:var(--text2)">${(ev.confidence_score*100).toFixed(0)}%</td>
-      <td class="mono" style="color:var(--cyan)">${ev.public_ipv4_before || '–'}</td>
+      <td class="mono" style="color:var(--cyan)">${escHtml(ev.public_ipv4_before || '–')}</td>
       <td>${resourceFlag(ev)}</td>
       <td style="color:var(--text2);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
         ${escHtml((ev.description||'').substring(0,70))}</td>
@@ -1282,8 +1282,8 @@ async function loadTraceroutes() {
   document.getElementById('traceroutes-list').innerHTML = rows.map(r => `
     <div class="card" style="margin-bottom:12px">
       <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
-        <span class="badge b-routing">${r.tool}</span>
-        <span class="mono" style="color:var(--cyan)">${r.target_host}</span>
+        <span class="badge b-routing">${escHtml(r.tool)}</span>
+        <span class="mono" style="color:var(--cyan)">${escHtml(r.target_host)}</span>
         <span class="mono" style="color:var(--text3)">${fmtTs(r.timestamp)}</span>
         <span class="mono" style="color:var(--text3)">${r.duration_seconds?.toFixed(1)}s</span>
       </div>
@@ -1297,8 +1297,8 @@ async function loadIpHistory() {
   const trs = rows.map(r => `
     <tr>
       <td class="mono">${fmtTs(r.timestamp)}</td>
-      <td><span class="ip-chip">${r.ipv4 || '–'}</span></td>
-      <td class="mono" style="color:var(--text2)">${r.ipv6 || '–'}</td>
+      <td><span class="ip-chip">${escHtml(r.ipv4 || '–')}</span></td>
+      <td class="mono" style="color:var(--text2)">${escHtml(r.ipv6 || '–')}</td>
       <td>${r.changed ? '<span class="badge b-isp">Geändert</span>' : '<span style="color:var(--text3)">–</span>'}</td>
     </tr>`).join('');
   document.getElementById('ip-table').innerHTML = trs
@@ -1376,9 +1376,9 @@ async function loadIsp() {
       <td class="mono">${fmtTs(ev.ended_at)}</td>
       <td class="mono" style="color:var(--text2)">${ev.duration_human || 'offen'}</td>
       <td class="mono" style="color:var(--text2)">${(ev.confidence_score*100).toFixed(0)}%</td>
-      <td><span class="ip-chip">${ev.public_ipv4_before || '–'}</span></td>
-      <td><span class="ip-chip">${ev.public_ipv4_during || '–'}</span></td>
-      <td><span class="ip-chip">${ev.public_ipv4_after || '–'}</span></td>
+      <td><span class="ip-chip">${escHtml(ev.public_ipv4_before || '–')}</span></td>
+      <td><span class="ip-chip">${escHtml(ev.public_ipv4_during || '–')}</span></td>
+      <td><span class="ip-chip">${escHtml(ev.public_ipv4_after || '–')}</span></td>
     </tr>`).join('');
   document.getElementById('isp-events-table').innerHTML = rows
     ? `<table><thead><tr><th>Beginn</th><th>Ende</th><th>Dauer</th><th>Conf.</th><th>IP vorher</th><th>IP während</th><th>IP danach</th></tr></thead><tbody>${rows}</tbody></table>`

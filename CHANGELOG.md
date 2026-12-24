@@ -45,6 +45,9 @@ der Version.
   Resolver, auch wenn gar keiner gemessen wird.
 - **Nachweisdatei pro Ereignis.** Begann während eines Ausfalls ein zweites Ereignis oder startete
   NetWatch mittendrin neu, fehlte für den Ausfall die JSON-Datei unter `data/evidence/`.
+- **Antwort des IP-Dienstes.** Das Dashboard setzte sie ungeprüft in die Seite ein, ein
+  manipulierter Dienst hätte dort Skripte ausführen können. Gespeichert wird jetzt nur noch eine
+  gültige IP-Adresse.
 - Die Ausfallzeit auf der Seite „ISP-Nachweise“ enthält auch lokale Ausfälle und heisst jetzt
   „Ausfallzeit gesamt“.
 - Die Seite „Geschwindigkeit“ nannte eine Leitung mit hoher SNR-Marge „providerseitig konservativ
