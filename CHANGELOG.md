@@ -64,6 +64,8 @@ der Version.
   gültige IP-Adresse.
 - **IP-Wechsel, die keine waren.** Antwortete `api.ipify.org` nicht, trug NetWatch vom zweiten
   Dienst die IPv6-Adresse als IPv4 ein. Das zählte als zwei Wechsel.
+- Spitze Klammern in `contract_note` oder in einer Meldung der FritzBox verschwanden im
+  Provider-Nachweis oder brachen den Export ab.
 - Die Ausfallzeit auf der Seite „ISP-Nachweise“ enthält auch lokale Ausfälle und heisst jetzt
   „Ausfallzeit gesamt“.
 - Die Seite „Geschwindigkeit“ nannte eine Leitung mit hoher SNR-Marge „providerseitig konservativ

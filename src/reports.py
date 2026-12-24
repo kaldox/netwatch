@@ -9,6 +9,7 @@ import logging
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
+from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
@@ -347,7 +348,7 @@ class ReportBuilder:
                 self._add(
                     self._p(f"<b>{tool}</b> → {target} | {ts} UTC", "body"),
                     self._p(
-                        (tr.get("output") or "")[:2000].replace("\n", "<br/>"),
+                        escape((tr.get("output") or "")[:2000]).replace("\n", "<br/>"),
                         "mono",
                     ),
                     self._spacer(0.3),

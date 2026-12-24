@@ -126,3 +126,23 @@ def test_report_builds_and_counts_from_router_log(db, tmp_path, show_cabling):
         messages = [row[-1] for row in csv.reader(fh)][1:]
     assert not any("WireGuard" in m for m in messages)
     assert len(messages) == 7  # 3× LOST + 3× GONE + CABLE, nothing older than 30 days
+
+
+def test_text_from_router_and_config_is_printed_unchanged(db, tmp_path, monkeypatch):
+    """Paragraph() reads <…> as markup: it dropped such text, an unclosed <b> stopped the report."""
+    printed = []
+
+    class Recorder(export.Paragraph):
+        def __init__(self, text, *args, **kwargs):
+            super().__init__(text, *args, **kwargs)
+            printed.append(self.getPlainText())
+    monkeypatch.setattr(export, "Paragraph", Recorder)
+    _log(db, _local_now() - timedelta(days=1), "Internetverbindung wurde getrennt. <Grund & Zeit> <b>")
+    cfg = AppConfig()
+    cfg.fritzbox.contract_download_mbps = 100
+    cfg.fritzbox.contract_note = "Tarif <M> & <b>Router"
+
+    export.generate_provider_report(db, cfg, tmp_path, days=30)
+
+    assert "Internetverbindung wurde getrennt. <Grund & Zeit> <b>" in printed
+    assert sum("Tarif <M> & <b>Router." in text for text in printed) == 2      # Fazit und Kapitel 1
