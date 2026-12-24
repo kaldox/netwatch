@@ -41,6 +41,15 @@ der Version.
   Nachweise, Logs und Berichte unter `/opt/netwatch`. `update.sh` ersetzte die eigene
   `config.yaml` durch die aus dem Klon. Fehlte sie dort, löschte es die eigene und brach ab,
   während der Dienst gestoppt war.
+- **Provider-Nachweis ohne eigenen DNS-Server.** Der Bericht verwies auf Zahlen zum lokalen
+  Resolver, auch wenn gar keiner gemessen wird.
+
+### Geändert
+- **Vorlage `config.example.yaml`.** Das Messziel „Lokaler Resolver“ ist auskommentiert. Ohne
+  eigenen DNS-Server auf dem Gerät war es dauernd nicht erreichbar, und die Tagesstatistik
+  zeigte rund 11 % Paketverlust, den es nicht gab. Wer AdGuard oder Pi-hole betreibt, nimmt die
+  Kommentarzeichen wieder weg. `fritzbox.vendor` und die vier `…warning…`-Schwellen sind
+  entfernt, sie hatten keine Wirkung. Bestehende `config.yaml` bleiben gültig.
 
 ## [1.8.1] – 2026-12-24
 

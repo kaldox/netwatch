@@ -1106,9 +1106,10 @@ def generate_provider_report(db: Database, cfg: AppConfig, output_dir: Path,
         "Lokaler DNS-Server (z. B. AdGuard, Pi-hole)",
         "Anbieter-Ausfallerkennung nutzt ausschließlich IP-basierte ICMP-Checks ohne "
         "Namensauflösung. Die DNS-Checks auf öffentliche Domains fragen feste externe "
-        "Nameserver direkt per IP ab, nicht den lokalen Resolver. Der lokale Resolver läuft "
-        "als eigenes, getrennt ausgewertetes Diagnose-Ziel (Zahlen unten) und geht nicht in "
-        "ISP- oder DNS-Ausfallwertung ein.",
+        "Nameserver direkt per IP ab, nicht den lokalen Resolver."
+        + (" Der lokale Resolver läuft als eigenes Diagnose-Ziel (Zahlen unten). Fällt nur er "
+           "aus, löst das keinen ISP- oder DNS-Ausfall aus."
+           if a["local_dns_stats"] else ""),
     ])
     excl_rows.append([
         "Andere Dienste/Container auf demselben Gerät (z. B. Docker, Ressourcenlast)",
