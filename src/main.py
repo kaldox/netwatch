@@ -368,7 +368,7 @@ class NetWatch:
             else:
                 self.notifier.notify_event_closed(ev)
                 # Save evidence file
-                self._save_evidence(ev.event_id)
+                self._save_evidence(ev.event_id, ev.started_at)
 
         # Repeated traceroutes during active outage
         active = self.classifier.get_active_events()
@@ -413,10 +413,10 @@ class NetWatch:
         except Exception as exc:
             logger.error("Diagnostics thread error: %s", exc)
 
-    def _save_evidence(self, event_id: str) -> None:
-        """Save a CSV snapshot of the event for the evidence archive."""
+    def _save_evidence(self, event_id: str, started_at: str) -> None:
+        """Save a JSON snapshot of the event for the evidence archive."""
         try:
-            events = self.db.get_events(limit=1)
+            events = self.db.get_events(start=started_at, end=started_at)
             ev_list = [e for e in events if e.get("event_id") == event_id]
             if ev_list:
                 content = json.dumps(ev_list[0], indent=2, default=str)

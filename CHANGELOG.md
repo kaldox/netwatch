@@ -43,6 +43,8 @@ der Version.
   während der Dienst gestoppt war.
 - **Provider-Nachweis ohne eigenen DNS-Server.** Der Bericht verwies auf Zahlen zum lokalen
   Resolver, auch wenn gar keiner gemessen wird.
+- **Nachweisdatei pro Ereignis.** Begann während eines Ausfalls ein zweites Ereignis, fehlte für
+  den Ausfall die JSON-Datei unter `data/evidence/`.
 
 ### Geändert
 - **Vorlage `config.example.yaml`.** Das Messziel „Lokaler Resolver“ ist auskommentiert. Ohne
