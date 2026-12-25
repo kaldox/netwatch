@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -162,8 +162,7 @@ def test_history_of_2026_11_05_is_corrected(tmp_path):
         _gw(db, s, 1)
     db.upsert_event(_event("real", "ISP_FAILURE", 3700, 4040))
 
-    days = reclassify_history(db)
-    assert days == {date(2026, 11, 5)}
+    assert reclassify_history(db) == [("boot", iso(176)), ("bump", iso(51))]
     by_id = {e["event_id"]: e for e in db.get_events(limit=10)}
     assert by_id["bump"]["event_type"] == "LOCAL_NETWORK_FAILURE"
     assert by_id["boot"]["event_type"] == "LOCAL_NETWORK_FAILURE"
@@ -172,7 +171,7 @@ def test_history_of_2026_11_05_is_corrected(tmp_path):
     assert extra["original_event_type"] == "ISP_FAILURE"
     assert extra["router_fault_detected"] == "nachträglich"
     assert extra["public_ip_total"] == 3                       # alte Zusatzdaten bleiben
-    assert reclassify_history(db) == set()                     # zweiter Lauf: nichts mehr zu tun
+    assert reclassify_history(db) == []                        # zweiter Lauf: nichts mehr zu tun
 
 
 def test_upsert_updates_event_type(tmp_path):

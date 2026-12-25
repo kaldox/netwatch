@@ -34,6 +34,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Optional
+from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -194,7 +195,7 @@ def _table(rows: list[list[str]], col_widths=None) -> Table:
     for r_i, row in enumerate(rows):
         style = _CELL_HEAD if r_i == 0 else _CELL_BODY
         wrapped.append([
-            c if isinstance(c, Paragraph) else Paragraph(str(c), style)
+            c if isinstance(c, Paragraph) else Paragraph(escape(str(c)), style)
             for c in row
         ])
     t = Table(wrapped, colWidths=col_widths, hAlign="LEFT")
@@ -573,7 +574,7 @@ def _summarise(db: Database, cfg: AppConfig, a: dict[str, Any],
             f"damit weder belegt noch widerlegt (Kapitel {ch['speed']}/{ch['line']})."
         )
     if cfg.fritzbox.contract_note and (c_max or cfg.fritzbox.contract_normal_download_mbps):
-        findings.append(f"Hinweis zu den Vertragswerten: {cfg.fritzbox.contract_note}.")
+        findings.append(f"Hinweis zu den Vertragswerten: {escape(cfg.fritzbox.contract_note)}.")
 
     if not findings:
         findings.append(
@@ -716,8 +717,9 @@ def generate_provider_report(db: Database, cfg: AppConfig, output_dir: Path,
             "Gemessene Download-Werte gegenübergestellt den drei Vertragswerten aus dem "
             "Produktinformationsblatt:", styles["NWBody"]))
         if cfg.fritzbox.contract_note:
-            story.append(Paragraph(f"<b>Hinweis zu den Vertragswerten:</b> {cfg.fritzbox.contract_note}.",
-                                   styles["NWSmall"]))
+            story.append(Paragraph(
+                f"<b>Hinweis zu den Vertragswerten:</b> {escape(cfg.fritzbox.contract_note)}.",
+                styles["NWSmall"]))
         if a["former_speed"]:
             fs = a["former_speed"]
             story.append(Paragraph(
@@ -1106,9 +1108,10 @@ def generate_provider_report(db: Database, cfg: AppConfig, output_dir: Path,
         "Lokaler DNS-Server (z. B. AdGuard, Pi-hole)",
         "Anbieter-Ausfallerkennung nutzt ausschließlich IP-basierte ICMP-Checks ohne "
         "Namensauflösung. Die DNS-Checks auf öffentliche Domains fragen feste externe "
-        "Nameserver direkt per IP ab, nicht den lokalen Resolver. Der lokale Resolver läuft "
-        "als eigenes, getrennt ausgewertetes Diagnose-Ziel (Zahlen unten) und geht nicht in "
-        "ISP- oder DNS-Ausfallwertung ein.",
+        "Nameserver direkt per IP ab, nicht den lokalen Resolver."
+        + (" Der lokale Resolver läuft als eigenes Diagnose-Ziel (Zahlen unten). Fällt nur er "
+           "aus, löst das keinen ISP- oder DNS-Ausfall aus."
+           if a["local_dns_stats"] else ""),
     ])
     excl_rows.append([
         "Andere Dienste/Container auf demselben Gerät (z. B. Docker, Ressourcenlast)",
@@ -1136,7 +1139,7 @@ def generate_provider_report(db: Database, cfg: AppConfig, output_dir: Path,
             "Messgerät ist als Betriebsvoraussetzung per Netzwerkkabel mit dem Router "
             "verbunden (siehe Kopfzeile dieses Berichts)."
         )
-    excl_rows.append(["WLAN-Probleme zum Router", wlan_note])
+    excl_rows.append(["WLAN-Probleme zum Router", Paragraph(wlan_note, _CELL_BODY)])
     excl_rows.append([
         "Eigener Router-Neustart statt Anbieterstörung",
         "War der Router (oder der Glasfaser-Router) kurz vor bzw. während eines Internet-Ausfalls "
@@ -1159,7 +1162,7 @@ def generate_provider_report(db: Database, cfg: AppConfig, output_dir: Path,
                      else f"wurden <b>{n_dns} DNS-Fehler-Ereignisse</b> dokumentiert")
         for s in a["local_dns_stats"]:
             story.append(Paragraph(
-                f"Zahlen zum lokalen Resolver „{s['name']}“: im Messzeitraum in "
+                f"Zahlen zum lokalen Resolver „{escape(s['name'])}“: im Messzeitraum in "
                 f"<b>{s['failures']} von {s['total']}</b> Messungen "
                 f"(<b>{s['percent']:.2f}%</b>) nicht erreichbar. Im selben Zeitraum {dns_clause} "
                 f"— ein solches Ereignis setzt zwingend voraus, dass auch die über externe "

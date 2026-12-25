@@ -6,6 +6,8 @@ report/dashboard counting, which must stay correct for the rows older versions a
 
 from __future__ import annotations
 
+import io
+import json
 import sys
 import tempfile
 import types
@@ -17,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import src.main as main_mod
 from src.database import Database, PublicIpRow
+from src.monitor import get_public_ip
 from src.reports import real_ip_changes
 
 
@@ -36,7 +39,7 @@ def _watch(db, lookups):
     seq = iter(lookups)          # one (ipv4, ipv6) pair per check
     pending = []
 
-    def fake_get_public_ip(providers, timeout=10):
+    def fake_get_public_ip(providers, timeout=10, version=4):
         if not pending:
             pending.extend(next(seq))
         return pending.pop(0)
@@ -125,3 +128,33 @@ def test_refresh_does_not_block_the_loop(db, monkeypatch):
     release.set()
     nw._ip_thread.join(2)
     assert calls == [1]
+
+
+@pytest.mark.parametrize("answer", [
+    {"ip": "<img src=x onerror=alert(1)>"},
+    {"ip": "fe80::1%<img src=x onerror=alert(1)>"},   # Python accepts any text after the %
+    {"ip": 1},
+    {"ip": None},
+    ["203.0.113.1"],
+])
+def test_only_an_ip_address_is_taken_from_the_lookup_service(monkeypatch, answer):
+    answers = {"first": answer, "second": {"ip": "203.0.113.7"}}
+    monkeypatch.setattr("urllib.request.urlopen",
+                        lambda url, timeout: io.BytesIO(json.dumps(answers[url]).encode()))
+    assert get_public_ip(["first", "second"]) == "203.0.113.7"
+    assert get_public_ip(["first"]) is None
+
+
+def test_ipv6_address_is_kept_as_the_service_wrote_it(monkeypatch):
+    monkeypatch.setattr("urllib.request.urlopen",
+                        lambda url, timeout: io.BytesIO(b'{"ip": "2001:DB8:0:0::7"}'))
+    assert get_public_ip(["v6"], version=6) == "2001:DB8:0:0::7"     # rewriting it would count as an IP change
+
+
+def test_ipv6_answer_is_no_ipv4_address(monkeypatch):
+    """api64.ipify.org answers with the IPv6 address if there is one."""
+    answers = {"api64": b'{"ip": "2001:db8::7"}', "api": b'{"ip": "203.0.113.7"}'}
+    monkeypatch.setattr("urllib.request.urlopen", lambda url, timeout: io.BytesIO(answers[url]))
+    assert get_public_ip(["api64"]) is None
+    assert get_public_ip(["api64", "api"]) == "203.0.113.7"
+    assert get_public_ip(["api", "api64"], version=6) == "2001:db8::7"

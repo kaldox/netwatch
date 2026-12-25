@@ -73,8 +73,16 @@ backup_current() {
 }
 
 # --- Update ------------------------------------------------------------------
+# While the service is stopped, nothing is measured. If a step fails in between, start it again.
+start_after_error() {
+    log_error "Update not finished, starting the service again"
+    log_warn "Fix the error above, then run this script once more."
+    systemctl start "${SERVICE_NAME}"
+}
+
 stop_service() {
     log_section "Stopping Service"
+    trap start_after_error EXIT
     if systemctl is-active --quiet "${SERVICE_NAME}"; then
         systemctl stop "${SERVICE_NAME}"
         log_ok "Service stopped"
@@ -96,6 +104,7 @@ update_files() {
         --exclude='data' \
         --exclude='database' \
         --exclude='reports' \
+        --exclude='/config/config.yaml' \
         "${SCRIPT_DIR}/" "${INSTALL_DIR}/"
 
     log_ok "Application files updated"
@@ -105,29 +114,24 @@ update_config() {
     log_section "Checking Configuration"
 
     local current_config="${INSTALL_DIR}/config/config.yaml"
-    local new_config="${SCRIPT_DIR}/config/config.yaml"
+    local example_config="${INSTALL_DIR}/config/config.example.yaml"
 
     if [[ -f "${current_config}" ]]; then
-        if ! diff -q "${current_config}" "${new_config}" &>/dev/null; then
-            log_warn "config.yaml has changed."
-            log_warn "Your current config is preserved at: ${current_config}"
-            log_warn "New default config available at: ${new_config}.new"
-            cp "${new_config}" "${current_config}.new"
-        else
-            log_ok "Config unchanged"
-        fi
+        log_ok "Your config is kept: ${current_config}"
+        log_info "New settings are described in: ${example_config}"
     else
-        cp "${new_config}" "${current_config}"
-        log_ok "Config installed"
+        cp "${example_config}" "${current_config}"
+        log_warn "No config found, installed the example: ${current_config}"
     fi
 }
 
 update_dependencies() {
     log_section "Updating Python Dependencies"
 
+    # Runs before the service is stopped: without internet the old version simply keeps running.
     "${INSTALL_DIR}/venv/bin/pip" install \
         --upgrade \
-        --requirement "${INSTALL_DIR}/requirements.txt" \
+        --requirement "${SCRIPT_DIR}/requirements.txt" \
         --quiet
 
     log_ok "Dependencies updated"
@@ -168,16 +172,12 @@ update_permissions() {
     chmod +x "${INSTALL_DIR}/install.sh"
     chmod +x "${INSTALL_DIR}/update.sh"
 
-    local python_bin="${INSTALL_DIR}/venv/bin/python"
-    if command -v setcap &>/dev/null; then
-        setcap cap_net_raw+ep "$python_bin" 2>/dev/null || true
-    fi
-
     log_ok "Permissions updated"
 }
 
 start_service() {
     log_section "Starting Service"
+    trap - EXIT
     systemctl start "${SERVICE_NAME}"
 
     sleep 2
@@ -213,7 +213,7 @@ run_tests() {
 
 print_summary() {
     local version
-    version=$(cd "${INSTALL_DIR}" && git describe --tags --always 2>/dev/null || echo "unknown")
+    version=$(git -C "${SCRIPT_DIR}" describe --tags --always 2>/dev/null || echo "unknown")
 
     echo ""
     echo -e "${GREEN}════════════════════════════════════════════════════════${NC}"
@@ -235,10 +235,10 @@ main() {
     check_root
     check_install
     backup_current
+    update_dependencies
     stop_service
     update_files
     update_config
-    update_dependencies
     update_service
     update_permissions
     run_tests

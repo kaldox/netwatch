@@ -25,6 +25,86 @@ der Version.
 
 ## [Unreleased]
 
+### Behoben
+- **Ausfallzeit rund um Mitternacht.** Ein Ausfall zählte nur am Tag, an dem er begann, und
+  höchstens bis Mitternacht UTC: Von einem Ausfall von 20 bis 8 Uhr fehlten sieben Stunden, drei
+  Tage ohne Internet ergaben fünf Stunden. Ausfälle in der ersten Stunde nach Mitternacht (im Sommer
+  in den ersten zwei) fehlten in der Tagesstatistik ganz. Damit waren auch Verfügbarkeit,
+  Monatsbericht und Provider-Nachweis zu gut. Störungen, die sich überschneiden, zählten dafür
+  doppelt. Beim ersten Start nach dem Update berichtigt NetWatch die gespeicherten Tage. Fertige
+  PDF-Berichte bleiben, wie sie sind.
+- **Dashboard ohne Verbindung zu NetWatch.** War das Messgerät nicht erreichbar, zeigte eine offene
+  Seite „OK“, 100 % und null Ausfälle. Jetzt bleiben die letzten Werte stehen, und eine Meldung sagt,
+  dass sie nicht aktuell sind.
+- **Diagramme.** In der Tagesstatistik fehlte der Balken bei Tagen unter 95 %, also gerade bei den
+  schlimmsten. Paketverluste waren auf der Seite „Paketverlust“ dünner als ein Bildpunkt. „30 Tage“
+  auf der Seite „Geschwindigkeit“ zeigte nur die letzten 1000 Messungen, das sind drei Wochen.
+- **Dashboard ohne Internet.** Schriften und Chart.js kommen von fremden Servern und hielten die
+  Seite auf. Während eines Ausfalls blieb sie leer oder zeigte keine einzige Zahl. Zahlen,
+  Ereignisse und Tabellen erscheinen jetzt auch ohne Internet, anstelle der Diagramme steht
+  ein Hinweis.
+- **Dashboard auf dem Handy.** Zwei Karten der Übersicht ragten über den Rand, und breite
+  Tabellen waren abgeschnitten, ohne dass man sie seitlich schieben konnte.
+- Die leere Seite „Geschwindigkeit“ versprach einen Test alle 15 Minuten. Der Abstand ist aber
+  einstellbar (`speedtest.interval_seconds`).
+- **Installation mit `install.sh`.** Die Skripte waren im Repo nicht als ausführbar markiert,
+  `sudo ./install.sh` schlug nach dem Klonen fehl. `rsync` fehlte in der Paketliste, und der
+  am Ende angezeigte Befehl für den PDF-Bericht brach mit einem Fehler ab. Fehlt die
+  `config.yaml`, sagt es das Skript jetzt, bevor es Pakete installiert. Wer die Skripte im Klon
+  mit `chmod +x` ausführbar gemacht hat, braucht vor dem nächsten `git pull` einmal
+  `git checkout -- install.sh update.sh`.
+- **Dienst durfte nicht überall pingen.** Wo der Kernel `ping` nicht allen Benutzern erlaubt
+  (`net.ipv4.ping_group_range`), meldete NetWatch unter systemd den Router und alle IP-Adressen
+  dauernd als nicht erreichbar, und `mtr` schlug fehl. Der Dienst bekommt das nötige Recht jetzt
+  selbst (`AmbientCapabilities`).
+- `install.sh` warnte vor fehlenden Programmen, die es gleich danach selbst installiert, und bei
+  jedem Lauf vor einem Recht, das NetWatch nicht braucht. `update.sh` zeigte als Version immer
+  „unknown“.
+- **Abgebrochenes Update.** Misslang bei `update.sh` ein Schritt, zum Beispiel weil das Internet
+  fehlte, blieb NetWatch ausgeschaltet. Die Pakete lädt es jetzt, bevor es den Dienst stoppt, und
+  nach einem Fehler startet es ihn wieder.
+- **Datenverlust bei erneuter Installation.** Ein zweiter Lauf von `install.sh` löschte Datenbank,
+  Nachweise, Logs und Berichte unter `/opt/netwatch`. `install.sh` und `update.sh` ersetzten die
+  eigene `config.yaml` durch die aus dem Klon. Fehlte sie dort, löschten sie die eigene, und
+  `update.sh` brach ab, während der Dienst gestoppt war.
+- **Provider-Nachweis ohne eigenen DNS-Server.** Der Bericht verwies auf Zahlen zum lokalen
+  Resolver, auch wenn gar keiner gemessen wird.
+- **Neustart während eines Ausfalls.** War kurz vor dem Ausfall der Router weg, blieb auch ein
+  langer Provider-Ausfall als Router-Störung gespeichert. Von einem Ausfall über zwölf Stunden
+  blieben nur die ersten zwölf übrig.
+- **Nachweisdatei pro Ereignis.** Begann während eines Ausfalls ein zweites Ereignis oder startete
+  NetWatch mittendrin neu, fehlte für den Ausfall die JSON-Datei unter `data/evidence/`. Stellt
+  sich ein Ausfall später als Router-Störung heraus, kommt jetzt eine zweite Datei mit der
+  berichtigten Einstufung dazu.
+- **Antwort des IP-Dienstes.** Das Dashboard setzte sie ungeprüft in die Seite ein, ein
+  manipulierter Dienst hätte dort Skripte ausführen können. Gespeichert wird jetzt nur noch eine
+  gültige IP-Adresse.
+- **IP-Wechsel, die keine waren.** Antwortete `api.ipify.org` nicht, trug NetWatch vom zweiten
+  Dienst die IPv6-Adresse als IPv4 ein. Das zählte als zwei Wechsel.
+- Spitze Klammern in `contract_note` oder in einer Meldung der FritzBox verschwanden im
+  Provider-Nachweis oder brachen den Export ab.
+- Die Ausfallzeit auf der Seite „ISP-Nachweise“ enthält auch lokale Ausfälle und heisst jetzt
+  „Ausfallzeit gesamt“.
+- Die Seite „Geschwindigkeit“ nannte eine Leitung mit hoher SNR-Marge „providerseitig konservativ
+  konfiguriert“. Das lässt sich nicht belegen. Jetzt steht dort nur der Messwert mit dem Rat,
+  beim Provider nachzufragen.
+
+### Geändert
+- **Bei systemd gilt nur noch `/opt/netwatch/config/config.yaml`.** Änderungen an der `config.yaml`
+  im Klon übernehmen `install.sh` und `update.sh` nicht mehr, sobald NetWatch installiert ist.
+- **Vorlage `config.example.yaml`.** Das Messziel „Lokaler Resolver“ ist auskommentiert. Ohne
+  eigenen DNS-Server auf dem Gerät war es dauernd nicht erreichbar. Wer AdGuard oder Pi-hole
+  betreibt, nimmt die Kommentarzeichen wieder weg. `fritzbox.vendor`, die Vertragswerte für den
+  Upload, `dashboard.debug` und die vier `…warning…`-Schwellen sind entfernt, NetWatch wertet
+  sie nirgends aus. Bestehende `config.yaml` bleiben gültig.
+- **README neu, kürzer und mit Bildern.** Berichtigt sind unter anderem: Die Datenbank ist nicht
+  manipulationssicher. Einen Modus für andere TR-064-Router gibt es nicht. Der Export-Befehl
+  läuft nur im Programmordner. Neu beschrieben ist der Start mit Docker.
+- Fünf Python-Pakete, die NetWatch nie benutzt hat, werden nicht mehr installiert: `aiohttp`,
+  `aiosqlite`, `pydantic`, `schedule` und `pytest-asyncio`.
+- Die CI testet auch mit Python 3.13, der Version im Docker-Image, und mit 3.14. Der Workflow hat
+  nur noch Leserechte.
+
 ## [1.8.1] – 2026-12-24
 
 ### Behoben

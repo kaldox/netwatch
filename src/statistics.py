@@ -91,6 +91,23 @@ def stale_event_end(started_at: str, timestamps: list[str],
     return last_s
 
 
+def _utc(stamp: str) -> datetime:
+    t = datetime.fromisoformat(stamp)
+    return t.astimezone(timezone.utc) if t.tzinfo else t.replace(tzinfo=timezone.utc)
+
+
+def events_by_day(events: list[dict[str, Any]], now: datetime) -> dict[date, list[dict[str, Any]]]:
+    """UTC day -> events with any part in it."""
+    days: dict[date, list[dict[str, Any]]] = {}
+    for ev in events:
+        day = _utc(ev["started_at"]).date()
+        last = (_utc(ev["ended_at"]) if ev["ended_at"] else now).date()
+        while day <= last:
+            days.setdefault(day, []).append(ev)
+            day += timedelta(days=1)
+    return days
+
+
 def compute_daily_stats(
     events: list[dict[str, Any]],
     measurements: list[dict[str, Any]],
@@ -98,9 +115,10 @@ def compute_daily_stats(
     now: Optional[datetime] = None,
 ) -> DailyStats:
     """
-    Compute statistics for a single calendar day.
+    Compute statistics for a single calendar day (UTC).
 
-    :param events: All events that started within the target day.
+    :param events: All events with any part in the target day, including those
+        that started earlier or are still open. Events outside are ignored.
     :param measurements: All measurements taken during the target day.
     :param target_date: The date to compute stats for.
     :param now: Current time (aware). When given, an outage that is still
@@ -112,46 +130,44 @@ def compute_daily_stats(
     date_str = target_date.isoformat()
 
     # ---- Downtime / availability ----
+    # An outage counts with the part that lies within this day, so one over
+    # midnight counts on both days. Outages of different types can overlap
+    # (routing and DNS), that time counts once.
     outage_types = {
         "LOCAL_NETWORK_FAILURE",
         "ISP_FAILURE",
         "ROUTING_FAILURE",
         "DNS_FAILURE",
     }
-    outage_events = [e for e in events if e["event_type"] in outage_types]
-    outage_count = len(outage_events)
+    day_start = datetime(target_date.year, target_date.month, target_date.day, tzinfo=timezone.utc)
+    day_end = day_start + timedelta(days=1)
+    open_until = day_end if now is None else min(day_end, now)
+
+    longest_outage = 0.0
+    spans: list[tuple[datetime, datetime]] = []
+    for ev in events:
+        if ev["event_type"] not in outage_types:
+            continue
+        started = _utc(ev["started_at"])
+        ended = _utc(ev["ended_at"]) if ev.get("ended_at") else open_until
+        begin, end = max(started, day_start), min(ended, day_end)
+        if begin < end:
+            spans.append((begin, end))
+            longest_outage = max(longest_outage, (ended - started).total_seconds())
 
     total_downtime = 0.0
-    longest_outage = 0.0
-
-    for ev in outage_events:
-        duration = ev.get("duration_seconds") or 0.0
-        # If event is still open, count up to end of day
-        if ev.get("ended_at") is None:
-            try:
-                started = datetime.fromisoformat(ev["started_at"])
-                cutoff = datetime(
-                    target_date.year, target_date.month, target_date.day,
-                    23, 59, 59, tzinfo=timezone.utc,
-                )
-                if now is not None:
-                    now_utc = (now.astimezone(timezone.utc)
-                               if now.tzinfo else now.replace(tzinfo=timezone.utc))
-                    cutoff = min(cutoff, now_utc)
-                duration = max(0.0, (cutoff - started).total_seconds())
-            except Exception:
-                duration = 0.0
-
-        total_downtime += duration
-        longest_outage = max(longest_outage, duration)
-
-    # Clamp to 24 hours
-    total_downtime = min(total_downtime, SECONDS_PER_DAY)
+    counted_until = day_start
+    for begin, end in sorted(spans):
+        if end > counted_until:
+            total_downtime += (end - max(begin, counted_until)).total_seconds()
+            counted_until = end
     availability_percent = (
         (SECONDS_PER_DAY - total_downtime) / SECONDS_PER_DAY * 100.0
     )
 
-    # ---- Event type counts ----
+    # ---- Event type counts (each event on the day it started) ----
+    events = [e for e in events if _utc(e["started_at"]).date() == target_date]
+    outage_count = sum(1 for e in events if e["event_type"] in outage_types)
     isp_failure_count = sum(1 for e in events if e["event_type"] == "ISP_FAILURE")
     local_failure_count = sum(1 for e in events if e["event_type"] == "LOCAL_NETWORK_FAILURE")
     dns_failure_count = sum(1 for e in events if e["event_type"] == "DNS_FAILURE")
@@ -235,7 +251,7 @@ def compute_monthly_stats(
         (d["longest_outage_seconds"] for d in daily_stats), default=0.0
     )
 
-    days_with_outages = sum(1 for d in daily_stats if d["outage_count"] > 0)
+    days_with_outages = sum(1 for d in daily_stats if d["outage_count"] or d["downtime_seconds"])
 
     return MonthlyStats(
         year=year,

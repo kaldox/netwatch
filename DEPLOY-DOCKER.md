@@ -11,8 +11,7 @@ Danach erscheint NetWatch als Container in Portainer.
 sudo systemctl disable --now netwatch
 ```
 
-## 2. Aktualisierten Code holen
-Nachdem die Fixes zu GitHub gepusht sind:
+## 2. Aktuellen Code holen
 ```bash
 cd /opt
 sudo git clone https://github.com/kaldox/netwatch.git netwatch-docker
@@ -38,8 +37,8 @@ Der erste Build dauert auf dem Pi ein paar Minuten.
 sudo docker compose ps
 sudo docker compose logs -f --tail=40    # Strg+C zum Beenden
 ```
-Dashboard: http://192.168.178.119:8080 — und der Container **netwatch**
-taucht jetzt in Portainer auf.
+Dashboard: `http://<IP-des-Pi>:8080`. Der Container **netwatch** taucht jetzt
+in Portainer auf.
 
 ## 6. Wenn alles läuft: alte Installation entfernen (optional)
 ```bash
@@ -56,9 +55,16 @@ sudo systemctl enable --now netwatch
 ```
 
 ## Datenbank-Pflege
-Die Retention ist jetzt **im Code** (Standard: 30 Tage Rohdaten, siehe
-`database.measurement_retention_days` in der config). Der separate
-`netwatch-prune`-systemd-Timer wird dann **nicht** mehr gebraucht.
+NetWatch räumt selbst auf (Standard: 30 Tage Rohdaten, siehe
+`database.measurement_retention_days` in der config). Ein eigener Timer dafür
+ist nicht nötig.
+
+## Speicherlimit auf dem Raspberry Pi
+`mem_limit` in der `docker-compose.yml` wirkt nur, wenn der Kernel Speicherlimits
+für Container erlaubt. Auf Raspberry Pi OS ist das ab Werk ausgeschaltet. Meldet
+`docker info` „No memory limit support“, hänge in `/boot/firmware/cmdline.txt` an
+die eine vorhandene Zeile `cgroup_memory=1 cgroup_enable=memory` an und starte den
+Pi neu. Ohne das läuft NetWatch trotzdem, nur ohne Obergrenze.
 
 ## Optional: Per-Container Docker-Stats als Zusatzbeweis
 
@@ -70,6 +76,9 @@ periodisch `docker stats` in eine Datei, die NetWatch über sein ohnehin
 gemountetes `data/`-Verzeichnis nur liest. Damit lässt sich zu jedem Ereignis
 zusätzlich zur host-weiten CPU/RAM-Erfassung auch belegen, dass kein anderer
 Container (AdGuard, n8n, was auch immer) gerade die Last verursacht hat.
+
+Liegt NetWatch nicht unter `/opt/netwatch-docker`, passe zuerst in
+`netwatch-docker-stats.sh` den Pfad `NETWATCH_DATA_DIR` an.
 
 ```bash
 sudo cp netwatch-docker-stats.sh /usr/local/bin/

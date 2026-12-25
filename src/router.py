@@ -6,13 +6,12 @@ the line (sync rate, line errors, connection drops) and comparing it to
 measured throughput. The reference implementation targets the AVM FritzBox
 over TR-064, which is well supported.
 
-This module defines a small common interface so other routers can be added
-without touching the rest of the codebase. Contributions welcome — see
-CONTRIBUTING.md. Only the FritzBox provider is production-ready today;
-others are stubs / community territory.
+This module defines a small common interface for other routers. Contributions
+welcome — see CONTRIBUTING.md. Only the FritzBox provider is production-ready
+today; others are stubs / community territory.
 
-A router provider returns a RouterLineStatus, which the rest of NetWatch
-treats uniformly regardless of vendor.
+A router provider returns a RouterLineStatus. Nothing uses this module yet:
+main.py calls src/fritzbox.py directly, so `fritzbox.vendor` has no effect.
 """
 
 from __future__ import annotations
@@ -154,7 +153,7 @@ class NullProvider:
 def get_router_provider(cfg) -> RouterProvider:
     """
     Factory: pick a router provider based on config. Defaults to FritzBox
-    for backwards compatibility. Set `fritzbox.vendor` in config to switch.
+    for backwards compatibility. Not called yet, see the module docstring.
     """
     fb = cfg.fritzbox
     if not getattr(fb, "enabled", True):

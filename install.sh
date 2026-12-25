@@ -76,6 +76,13 @@ check_python() {
     log_ok "Python ${version} found at $(which "$python_cmd")"
 }
 
+check_config() {
+    if [[ ! -f "${SCRIPT_DIR}/config/config.yaml" && ! -f "${INSTALL_DIR}/config/config.yaml" ]]; then
+        die "No config yet. Create it with: cp config/config.example.yaml config/config.yaml"
+    fi
+    log_ok "Config found"
+}
+
 check_network_tools() {
     local missing=()
     for tool in ping traceroute; do
@@ -114,6 +121,7 @@ install_system_packages() {
         dnsutils
         curl
         ca-certificates
+        rsync
     )
 
     log_info "Installing: ${packages[*]}"
@@ -166,15 +174,29 @@ create_directories() {
 copy_files() {
     log_section "Copying Application Files"
 
+    # A clone has empty data folders and an older config.yaml or none. Running this script
+    # again must not touch the measurements or the config of the installation.
     rsync -av --delete \
         --exclude='*.pyc' \
         --exclude='__pycache__' \
         --exclude='.git' \
         --exclude='venv' \
         --exclude='*.egg-info' \
+        --exclude='/logs' \
+        --exclude='/data' \
+        --exclude='/database' \
+        --exclude='/reports' \
+        --exclude='/config/config.yaml' \
         "${SCRIPT_DIR}/" "${INSTALL_DIR}/"
 
     log_ok "Files copied to ${INSTALL_DIR}"
+
+    local config="${INSTALL_DIR}/config/config.yaml"
+    if [[ -f "${config}" ]]; then
+        log_ok "Your config is kept: ${config}"
+    else
+        cp "${SCRIPT_DIR}/config/config.yaml" "${config}"
+    fi
 }
 
 create_virtualenv() {
@@ -219,16 +241,6 @@ set_permissions() {
     # Scripts executable
     chmod +x "${INSTALL_DIR}/install.sh"
     chmod +x "${INSTALL_DIR}/update.sh"
-
-    # Allow ping for the Python interpreter (cap_net_raw)
-    local python_bin="${INSTALL_DIR}/venv/bin/python"
-    if command -v setcap &>/dev/null; then
-        setcap cap_net_raw+ep "$python_bin" || log_warn "Could not set cap_net_raw on python — ping may require sudo"
-    else
-        log_warn "setcap not found — installing libcap2-bin"
-        apt-get install -y libcap2-bin --quiet
-        setcap cap_net_raw+ep "$python_bin" || log_warn "Could not set cap_net_raw"
-    fi
 
     log_ok "Permissions configured"
 }
@@ -295,7 +307,7 @@ start_service() {
 
 print_summary() {
     local dashboard_port
-    dashboard_port=$(grep -oP 'port:\s*\K[0-9]+' "${INSTALL_DIR}/config/config.yaml" 2>/dev/null || echo "8080")
+    dashboard_port=$(grep -m1 -oP '^  port:\s*\K[0-9]+' "${INSTALL_DIR}/config/config.yaml" 2>/dev/null || echo "8080")
     local hostname
     hostname=$(hostname -I | awk '{print $1}')
 
@@ -310,9 +322,8 @@ print_summary() {
     echo -e "  ${BLUE}Config:${NC}     ${INSTALL_DIR}/config/config.yaml"
     echo -e "  ${BLUE}Reports:${NC}    ${INSTALL_DIR}/reports/"
     echo ""
-    echo -e "  ${YELLOW}To generate a PDF report:${NC}"
-    echo -e "  sudo -u ${SERVICE_USER} ${INSTALL_DIR}/venv/bin/python -c \\"
-    echo -e "    \"from src.reports import generate_monthly_report; import asyncio; asyncio.run(generate_monthly_report())\""
+    echo -e "  ${YELLOW}To export the provider evidence (last 14 days):${NC}"
+    echo -e "  cd ${INSTALL_DIR} && sudo -u ${SERVICE_USER} venv/bin/python -m src.export_cli 14"
     echo ""
     echo -e "  ${YELLOW}To stop the service:${NC}"
     echo -e "  sudo systemctl stop ${SERVICE_NAME}"
@@ -336,8 +347,9 @@ main() {
     check_root
     check_os
     check_python
-    check_network_tools
+    check_config
     install_system_packages
+    check_network_tools
     create_user
     create_directories
     copy_files

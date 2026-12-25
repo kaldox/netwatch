@@ -8,7 +8,7 @@ which can create privileged containers regardless. That's too much trust
 to hand a passive evidence-collector.
 
 Instead, a small script on the HOST (outside any container, run by cron or
-a systemd timer — see scripts/docker-stats-snapshot.sh) periodically writes
+a systemd timer — see netwatch-docker-stats.sh) periodically writes
 `docker stats` output to a file inside the bind-mounted data/ directory.
 This module only ever reads that already-rendered text file. If the file
 is missing or stale, per-container stats are simply unavailable for that

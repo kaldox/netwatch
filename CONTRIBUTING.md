@@ -8,17 +8,23 @@ The most valuable contribution is support for non-FritzBox routers. The
 interface is small — implement a `RouterProvider` in `src/router.py` that
 returns a `RouterLineStatus`. The FritzBox provider is the reference.
 
+Nothing calls `src/router.py` yet: `src/main.py` reads the FritzBox directly
+(`src/fritzbox.py`). A new provider also has to be wired in there.
+
 What's useful to expose, in priority order:
 1. Downstream/upstream sync rate
 2. Physical max attainable rate
 3. SNR margin / attenuation
 4. Connection drops / line errors
 
-## Running tests
+## Running from source
 
 ```bash
+python3 -m venv venv
+source venv/bin/activate
 pip install -r requirements.txt
 python -m pytest tests/ -v
+python -m src.main          # monitoring and dashboard on port 8080
 ```
 
 ## Style

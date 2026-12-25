@@ -21,6 +21,7 @@ from .router_fault import (
     ROUTER_FAULT_WINDOW_S,
     UPSTREAM_FAULT_DESCRIPTION,
     UPSTREAM_MIN_FAILURES,
+    reject_router_fault,
 )
 
 logger = logging.getLogger(__name__)
@@ -518,20 +519,13 @@ class Classifier:
         return changed_events
 
     def _check_router_fault_duration(self, ev: NetworkEvent) -> None:
-        """A router fault lasts a few minutes at most (restart + line training /
-        dial-in). If the internet stayed away longer, it was a real provider
-        outage after all (e.g. router restarted during an outage) → revert."""
-        if ev.event_type != EventType.LOCAL_NETWORK_FAILURE or "router_fault" not in ev.extra:
+        """Too long for a router fault → provider outage after all."""
+        if ev.event_type != EventType.LOCAL_NETWORK_FAILURE or ev.duration_seconds is None:
             return
-        dur = ev.duration_seconds
-        if dur is not None and dur > self.router_fault_max_s:
+        if reject_router_fault(ev.extra, ev.duration_seconds, self.router_fault_max_s):
             ev.event_type = EventType.ISP_FAILURE
             ev.confidence_score = 0.90
             ev.description = ev.extra.get("original_description") or ev.description
-            ev.extra["router_fault_rejected"] = (
-                f"Ausfall dauerte {dur:.0f} s (> {self.router_fault_max_s:.0f} s) – "
-                f"zu lang für eine Router-Störung, bleibt Provider-Ausfall"
-            )
 
     def get_active_events(self) -> list[NetworkEvent]:
         return list(self.active_events.values())
