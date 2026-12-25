@@ -26,6 +26,19 @@ der Version.
 ## [Unreleased]
 
 ### Behoben
+- **Ausfallzeit rund um Mitternacht.** Ein Ausfall zählte nur am Tag, an dem er begann, und
+  höchstens bis Mitternacht UTC: Von einem Ausfall von 20 bis 8 Uhr fehlten sieben Stunden, drei
+  Tage ohne Internet ergaben fünf Stunden. Ausfälle in der ersten Stunde nach Mitternacht (im Sommer
+  in den ersten zwei) fehlten in der Tagesstatistik ganz. Damit waren auch Verfügbarkeit,
+  Monatsbericht und Provider-Nachweis zu gut. Störungen, die sich überschneiden, zählten dafür
+  doppelt. Beim ersten Start nach dem Update berichtigt NetWatch die gespeicherten Tage. Fertige
+  PDF-Berichte bleiben, wie sie sind.
+- **Dashboard ohne Verbindung zu NetWatch.** War das Messgerät nicht erreichbar, zeigte eine offene
+  Seite „OK“, 100 % und null Ausfälle. Jetzt bleiben die letzten Werte stehen, und eine Meldung sagt,
+  dass sie nicht aktuell sind.
+- **Diagramme.** In der Tagesstatistik fehlte der Balken bei Tagen unter 95 %, also gerade bei den
+  schlimmsten. Paketverluste waren auf der Seite „Paketverlust“ dünner als ein Bildpunkt. „30 Tage“
+  auf der Seite „Geschwindigkeit“ zeigte nur die letzten 1000 Messungen, das sind drei Wochen.
 - **Dashboard ohne Internet.** Schriften und Chart.js kommen von fremden Servern und hielten die
   Seite auf. Während eines Ausfalls blieb sie leer oder zeigte keine einzige Zahl. Zahlen,
   Ereignisse und Tabellen erscheinen jetzt auch ohne Internet, anstelle der Diagramme steht

@@ -77,7 +77,7 @@ class TestDailyStats:
         assert stats.downtime_seconds == 0.0
 
     def test_single_isp_event(self):
-        events = [_make_event("ISP_FAILURE", duration_seconds=3600)]
+        events = [_make_event("ISP_FAILURE", ended_at="2024-01-15T11:00:00+00:00", duration_seconds=3600)]
         stats = compute_daily_stats(events, [], date(2024, 1, 15))
         assert stats.outage_count == 1
         assert stats.isp_failure_count == 1
@@ -92,11 +92,12 @@ class TestDailyStats:
         assert stats.max_latency_ms == 200.0
 
     def test_max_downtime_clamp(self):
-        # 30 hours of outage should be clamped to 24h
-        events = [_make_event(duration_seconds=108000)]
+        # 30 hours of outage: a day has only 24
+        events = [_make_event(started_at="2024-01-14T21:00:00+00:00", ended_at="2024-01-16T03:00:00+00:00",
+                              duration_seconds=108000)]
         stats = compute_daily_stats(events, [], date(2024, 1, 15))
-        assert stats.downtime_seconds <= 86400.0
-        assert stats.availability_percent >= 0.0
+        assert stats.downtime_seconds == 86400.0
+        assert stats.availability_percent == 0.0
 
     def test_open_event_counts_to_end_of_day_without_now(self):
         events = [_make_event("ISP_FAILURE", started_at="2024-01-15T22:00:00+00:00",

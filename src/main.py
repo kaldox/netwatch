@@ -14,6 +14,7 @@ import socket
 import sys
 import threading
 import time
+from dataclasses import asdict
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
@@ -34,7 +35,7 @@ from src.reports import generate_monthly_report
 from src.resources import sample_resources
 from src.router_fault import reclassify_history, reject_router_fault
 from src.speedtest import run_speedtest
-from src.statistics import RECOVERY_TARGET_TYPE, compute_daily_stats, compute_monthly_stats, stale_event_end
+from src.statistics import RECOVERY_TARGET_TYPE, compute_daily_stats, compute_monthly_stats, events_by_day, stale_event_end
 from src.storage import export_events_csv, setup_logging, write_evidence_file
 from src.traceroute import run_diagnostics
 
@@ -488,7 +489,7 @@ class NetWatch:
                 logger.warning("Stale %s from %s closed at %s (%.0fs) after restart",
                                ev["event_type"], ev["started_at"], end_s, duration)
                 d = start.astimezone(timezone.utc).date()
-                while d <= date.today():
+                while d <= datetime.now(timezone.utc).date():
                     days.add(d)
                     d += timedelta(days=1)
             except Exception as exc:
@@ -516,7 +517,9 @@ class NetWatch:
                 logger.error("Daily stats for %s failed: %s", d, exc, exc_info=True)
 
     def _compute_daily_stats_if_needed(self) -> None:
-        today = date.today()
+        # The rows are UTC days. With the local date yesterday's row was finalised
+        # one or two hours early and missed every outage in that time.
+        today = datetime.now(timezone.utc).date()
         yesterday = today - timedelta(days=1)
 
         # Finalise yesterday's stats once, right after the day rolls over.
@@ -532,34 +535,33 @@ class NetWatch:
         # midnight.
         self._compute_and_store_daily_stats(today)
 
+    def _correct_old_daily_stats(self) -> None:
+        """Rows of older versions miss outages in the first one or two hours after local midnight
+        and the part of an outage after midnight UTC. Recompute what comes from the events; latency
+        and packet loss stay, their measurements may be deleted already."""
+        kept = ("avg_latency_ms", "max_latency_ms", "avg_packet_loss_percent")
+        corrected = 0
+        now = datetime.now(timezone.utc)
+        rows = self.db.get_daily_stats()
+        first = min((r["date_str"] for r in rows), default="")
+        events = events_by_day(self.db.get_event_spans(first, now.isoformat()), now)
+        for row in rows:
+            day = date.fromisoformat(row["date_str"])
+            stats = asdict(compute_daily_stats(events.get(day, []), [], day, now=now))
+            stats.update({k: row[k] for k in kept})
+            if any(row[k] != v for k, v in stats.items()):
+                self.db.upsert_daily_stat(DailyStatRow(**stats))
+                corrected += 1
+        if corrected:
+            logger.info("Daily statistics of %d days corrected from the stored events", corrected)
+
     def _compute_and_store_daily_stats(self, target_date: date) -> None:
         day = target_date.isoformat()
-        start_ts = f"{day}T00:00:00"
-        end_ts = f"{day}T23:59:59"
-
-        events = self.db.get_events(start=start_ts, end=end_ts, limit=5000)
-        measurements = self.db.get_measurements_range(start=start_ts, end=end_ts)
-
-        # Cap open outages at "now" only for the current, in-progress day.
-        now = datetime.now(timezone.utc) if target_date == date.today() else None
-        stats = compute_daily_stats(events, measurements, target_date, now=now)
-        self.db.upsert_daily_stat(
-            DailyStatRow(
-                date_str=stats.date_str,
-                availability_percent=stats.availability_percent,
-                downtime_seconds=stats.downtime_seconds,
-                outage_count=stats.outage_count,
-                isp_failure_count=stats.isp_failure_count,
-                local_failure_count=stats.local_failure_count,
-                dns_failure_count=stats.dns_failure_count,
-                packet_loss_events=stats.packet_loss_events,
-                latency_events=stats.latency_events,
-                avg_latency_ms=stats.avg_latency_ms,
-                max_latency_ms=stats.max_latency_ms,
-                avg_packet_loss_percent=stats.avg_packet_loss_percent,
-                longest_outage_seconds=stats.longest_outage_seconds,
-            )
-        )
+        start, end = f"{day}T00:00:00", f"{target_date + timedelta(days=1)}T00:00:00"
+        stats = compute_daily_stats(self.db.get_event_spans(start, end),
+                                    self.db.get_measurements_range(start=start, end=end),
+                                    target_date, now=datetime.now(timezone.utc))
+        self.db.upsert_daily_stat(DailyStatRow(**asdict(stats)))
         logger.info(
             "Daily stats computed for %s: availability=%.3f%% downtime=%ss outages=%d",
             day, stats.availability_percent, stats.downtime_seconds, stats.outage_count,
@@ -912,6 +914,7 @@ class NetWatch:
         # Bring daily_statistics current on boot so the dashboard/monthly
         # rollup are right immediately instead of after the first ~100 cycles.
         try:
+            self._correct_old_daily_stats()
             self._compute_daily_stats_if_needed()
         except Exception as exc:
             logger.error("Initial daily stats computation failed: %s", exc, exc_info=True)

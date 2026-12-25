@@ -748,6 +748,17 @@ class Database:
             rows = conn.execute(sql, params).fetchall()
         return [dict(r) for r in rows]
 
+    def get_event_spans(self, start: str, end: str) -> list[dict[str, Any]]:
+        """Type, start and end of all events with any part in [start, end), also of those that
+        started earlier or are still open."""
+        with self._lock, self._conn() as conn:
+            rows = conn.execute(
+                "SELECT event_type, started_at, ended_at FROM events"
+                " WHERE started_at < ? AND (ended_at IS NULL OR ended_at > ?)",
+                (end, start),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
     def get_open_events(self) -> list[dict[str, Any]]:
         with self._lock, self._conn() as conn:
             rows = conn.execute(
